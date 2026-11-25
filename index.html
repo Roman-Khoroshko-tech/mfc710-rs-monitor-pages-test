@@ -41,7 +41,12 @@ dialog{max-width:min(680px,calc(100vw - 24px));max-height:90vh;overflow:auto;bac
 #trendFileSignals{margin-top:10px}
 #trendFileSignals label{gap:5px}
 #trendFileSignals input{min-height:auto;accent-color:var(--accent);margin:0}
-#trendFilePosition{width:100%;margin-top:6px}
+#pause{display:inline-grid;place-items:center}
+#pause span{grid-area:1/1}
+#pause[aria-pressed="true"] .pause-label,#pause[aria-pressed="false"] .resume-label{visibility:hidden}
+.trend-position{width:100%;margin-top:6px}
+canvas.trend-navigable{cursor:grab;touch-action:pan-y}
+canvas.trend-navigable:active{cursor:grabbing}
 #trendFileError:empty{margin:0}
 #trendFileError:not(:empty){color:var(--red)}
 </style>
@@ -89,10 +94,13 @@ dialog{max-width:min(680px,calc(100vw - 24px));max-height:90vh;overflow:auto;bac
         <h2 id="chartTitle">Тренди</h2>
         <div class="row">
           <button id="chooseSignals" type="button" class="primary">Вибрати сигнали</button>
-          <label>Вікно <select id="window"><option value="30">30 с</option><option value="60" selected>1 хв</option><option value="300">5 хв</option><option value="900">15 хв</option></select></label>
-          <button id="pause" type="button" aria-pressed="false">Пауза перегляду</button>
+          <label>Вікно <select id="window"><option value="5">5 с</option><option value="10">10 с</option><option value="30">30 с</option><option value="60" selected>1 хв</option><option value="300">5 хв</option><option value="900">15 хв</option><option value="custom" disabled hidden></option></select></label>
+          <button id="pause" type="button" aria-pressed="false">
+            <span class="pause-label">Пауза</span>
+            <span class="resume-label">Продовжити</span>
+          </button>
           <button id="clear" type="button" disabled>Очистити</button>
-          <button id="csv" type="button" disabled>CSV ↓</button>
+          <button id="csv" type="button" disabled>Зберегти CSV</button>
           <button id="openTrendFile" type="button" aria-describedby="trendFileError">Відкрити CSV</button>
           <input id="trendFileInput" type="file" accept=".csv,text/csv" hidden>
         </div>
@@ -112,6 +120,7 @@ dialog{max-width:min(680px,calc(100vw - 24px));max-height:90vh;overflow:auto;bac
         <small id="pollMinimum" class="hint"></small>
         <output id="pollActual" class="hint">Фактичний інтервал – —</output>
       </section>
+      <input id="liveTrendPosition" class="trend-position" type="range" step="1" aria-label="Положення в історії трендів" hidden>
       <div id="charts" class="charts"></div>
       <div id="signals" class="signals" aria-label="Вибрані сигнали"></div>
     <p id="retention" class="hint">Історія поточного сеансу зберігається в пам’яті вкладки.</p>
@@ -261,7 +270,7 @@ dialog{max-width:min(680px,calc(100vw - 24px));max-height:90vh;overflow:auto;bac
   <p>У «Налаштуваннях шкали» кожного сигналу межі задають видимий діапазон, а множник перераховує покази. Для сирих слів вихідної частоти та уставки за замовчуванням використовується 0,1 Гц за відлік (500 → 50 Гц). Якщо показ OP‑11 відрізняється, зміни множник. Якщо для параметра задано множник групи 0, він замінює автоматичний множник сигналу.</p>
   <p>Для групи 0 додаток C визначає фізичні одиниці, а формат сирого слова для цих регістрів не уточнений. Множник і знак можна задати вручну після звірки. Після зміни формату історія сеансу очищується, щоб не змішувати шкали. У демо фізичні одиниці задає модель симуляції.</p>
   <p>Автоматичний інтервал фіксований для поточного набору сигналів та швидкості RS‑485. Розрахунок враховує блоки регістрів і запас на відповідь ПЧ. Тайм-аути, запис команд і зчитування параметрів можуть затримати оновлення. Якщо значення не отримано, на графіку буде розрив. Історія в пам’яті обмежена 12 000 циклами.</p>
-  <p>Кнопка «CSV ↓» зберігає виміри з трендів. Кнопка «Відкрити CSV» показує збережений графік в окремому вікні. Там можна вибрати сигнали й переміщатися записом.</p>
+  <p>Кнопка «Зберегти CSV» зберігає виміри з трендів. «Відкрити CSV» показує збережений графік. Після натискання «Пауза» та під час перегляду CSV колесо миші змінює масштаб часу. Перетягування графіка або повзунок переміщує вікно за часом. Поле «Вікно» задає тривалість видимого відрізка. Під час паузи виміри продовжують записуватися.</p>
   <h3>Джерела</h3>
   <p><a href="https://twerd.pl/wp-content/uploads/2025/02/dtr-mfc710-op11-en.pdf" target="_blank" rel="noopener">Інструкція TWERD MFC710 з панеллю OP‑11, редакція 8.1 (PDF, англійською)</a>. Розділ 13 – зв’язок RS, додаток A – точки PCH, додаток B – функції ПЛК, додаток C – параметри ПЧ.</p>
   <p>Версія програми 0.1.0-beta.1</p>
@@ -271,10 +280,10 @@ dialog{max-width:min(680px,calc(100vw - 24px));max-height:90vh;overflow:auto;bac
   <h2 id="trendFileTitle">Збережений графік</h2>
   <p id="trendFileInfo" class="hint"></p>
   <div class="row">
-    <label>Вікно <select id="trendFileWindow"><option value="all">Весь запис</option><option value="30">30 с</option><option value="60">1 хв</option><option value="300">5 хв</option><option value="900">15 хв</option></select></label>
+    <label>Вікно <select id="trendFileWindow"><option value="all">Весь запис</option><option value="5">5 с</option><option value="10">10 с</option><option value="30">30 с</option><option value="60">1 хв</option><option value="300">5 хв</option><option value="900">15 хв</option><option value="custom" disabled hidden></option></select></label>
     <output id="trendFileInterval" class="hint"></output>
   </div>
-  <input id="trendFilePosition" type="range" aria-label="Положення в записі" hidden>
+  <input id="trendFilePosition" class="trend-position" type="range" step="1" aria-label="Положення в записі" hidden>
   <div id="trendFileChart" class="charts"></div>
   <div id="trendFileSignals" class="row" role="group" aria-label="Сигнали з файлу"></div>
   <form method="dialog"><button autofocus>Закрити</button></form>
@@ -940,6 +949,7 @@ let source = null;
 let sessionMode = null;
 let lastGood = null;
 let frozenAt = null;
+let liveWindowBeforePause;
 let connecting = false;
 let closing = false;
 let trimmed = false;
@@ -953,7 +963,8 @@ const displaySettings = new Map();
 const format = new Intl.NumberFormat('uk-UA',{maximumFractionDigits:6});
 const timeFormat = new Intl.DateTimeFormat('uk-UA',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const numberText = value => format.format(value);
-const clock = value => timeFormat.format(value);
+const preciseTimeFormat = new Intl.DateTimeFormat('uk-UA',{hour:'2-digit',minute:'2-digit',second:'2-digit',fractionalSecondDigits:3});
+const clock = (value,precise=false) => (precise ? preciseTimeFormat : timeFormat).format(value);
 
 function signed(raw) {
   return raw>=32768 ? raw-65536 : raw;
@@ -1337,9 +1348,11 @@ function clearHistory() {
   updateReadouts();
 }
 function setPause(on) {
-  frozenAt = on ? Date.now() : null;
+  if (on) liveWindowBeforePause = $('window').value;
+  else if ($('window').value==='custom') $('window').value = liveWindowBeforePause;
+  frozenAt = on ? history.at(-1)?.time ?? Date.now() : null;
+  liveNavigation?.reset();
   $('pause').setAttribute('aria-pressed',String(on));
-  $('pause').textContent = on ? 'Продовжити перегляд' : 'Пауза перегляду';
   requestPlots();
 }
 function newSession(mode) {
@@ -1382,7 +1395,7 @@ function record(time,rawWords,signals,retained=[]) {
     trimmed = true;
   }
   updateReadouts();
-  if (frozenAt===null) requestPlots();
+  if (frozenAt===null || (trimmed && history[0].time>sharedPlot?.view?.left)) requestPlots();
 }
 const demoPeriod = 100;
 const defaultManualPeriod = 500;
@@ -3072,9 +3085,12 @@ function initParameterMap() {
 
 const resize = new ResizeObserver(() => requestPlots());
 let sharedPlot;
+let liveNavigation;
 function syncPlots() {
   if (!sharedPlot) {
     sharedPlot = createPlot('Графік вибраних сигналів');
+    liveNavigation = createTrendNavigation(sharedPlot,$('window'),$('liveTrendPosition'),
+      () => frozenAt!==null && history.length && history[0].time<=frozenAt && {start:history[0].time,end:frozenAt},paintPlots);
     $('charts').append(sharedPlot.box);
   }
   sharedPlot.signals = [...selected.values()].filter(signal=>signal.visible);
@@ -3114,12 +3130,105 @@ function requestPlots() {
   });
 }
 function paintPlots() {
-  const right = frozenAt ?? history.at(-1)?.time ?? Date.now();
-  const left = right-Number($('window').value)*1000;
-  const first = history.findIndex(point=>point.time>=left);
-  const points = first<0 ? [] : history.slice(Math.max(0,first-1)).filter(point=>point.time<=right);
-  if (sharedPlot) paintPlot(sharedPlot,left,right,points);
+  if (!sharedPlot) return;
+  const range = liveNavigation.range();
+  const right = range?.right ?? frozenAt ?? history.at(-1)?.time ?? Date.now();
+  const left = range?.left ?? right-(Number($('window').value) || Number(liveWindowBeforePause))*1000;
+  paintPlot(sharedPlot,left,right,visibleTrendPoints(history,left,right));
 }
+
+function visibleTrendPoints(points,left,right) {
+  const first = points.findIndex(point=>point.time>=left);
+  if (first<0) return [];
+  const visible = [];
+  for (let i=Math.max(0,first-1); i<points.length && points[i].time<=right; i++) visible.push(points[i]);
+  return visible;
+}
+
+function createTrendNavigation(panel,windowSize,position,getBounds,paint) {
+  const {canvas,tooltip} = panel;
+  const custom = windowSize.querySelector('[value="custom"]');
+  let customDuration;
+  let rightEdge;
+  let drag;
+
+  function range() {
+    const bounds = getBounds();
+    canvas.classList.toggle('trend-navigable',Boolean(bounds && bounds.end-bounds.start>1000));
+    if (!bounds) {
+      position.hidden = true;
+      return;
+    }
+    const {start,end} = bounds;
+    const span = Math.max(1000,end-start);
+    const duration = Math.min(span,customDuration ?? (Number(windowSize.value)*1000 || span));
+    const right = Math.min(end,Math.max(start+duration,rightEdge ?? end));
+    const showPosition = duration<end-start;
+    if (position.hidden===showPosition) position.hidden = !showPosition;
+    if (showPosition) {
+      if (Number(position.min)!==duration) position.min = duration;
+      if (Number(position.max)!==end-start) position.max = end-start;
+      const offset = Math.round(right-start);
+      if (position.valueAsNumber!==offset) position.value = offset;
+      position.setAttribute('aria-valuetext',trendFileDate.format(right));
+    }
+    return {left:right-duration,right,span,duration};
+  }
+
+  windowSize.addEventListener('change',() => {
+    customDuration = undefined;
+    tooltip.hidden = true;
+    paint();
+  });
+  position.addEventListener('input',() => {
+    const bounds = getBounds();
+    if (!bounds) return;
+    rightEdge = bounds.start+position.valueAsNumber;
+    tooltip.hidden = true;
+    paint();
+  });
+  canvas.addEventListener('wheel',event => {
+    if (event.ctrlKey || event.metaKey) return;
+    const current = range();
+    const view = panel.view;
+    if (!current || !view || current.span<=1000 || event.offsetX<view.origin || event.offsetX>view.end || !event.deltaY) return;
+    event.preventDefault();
+    const anchor = (event.offsetX-view.origin)/(view.end-view.origin);
+    const duration = Math.round(Math.min(current.span,Math.max(1000,current.duration*(event.deltaY<0 ? .8 : 1.25))));
+    if (duration===current.duration) return;
+    rightEdge = current.left+anchor*current.duration+(1-anchor)*duration;
+    customDuration = duration;
+    custom.textContent = numberText(Math.round(duration/100)/10)+' с';
+    windowSize.value = 'custom';
+    tooltip.hidden = true;
+    paint();
+    rightEdge = panel.view.right;
+  },{passive:false});
+  canvas.addEventListener('pointerdown',event => {
+    const current = range();
+    const view = panel.view;
+    if (event.button!==0 || !event.isPrimary || !current || !view || position.hidden ||
+      event.offsetX<view.origin || event.offsetX>view.end) return;
+    drag = {id:event.pointerId,x:event.clientX,right:current.right,msPerPixel:current.duration/(view.end-view.origin)};
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove',event => {
+    if (drag?.id!==event.pointerId || !getBounds()) return;
+    rightEdge = drag.right-(event.clientX-drag.x)*drag.msPerPixel;
+    tooltip.hidden = true;
+    paint();
+    rightEdge = panel.view.right;
+  });
+  canvas.addEventListener('lostpointercapture',() => { drag = undefined; });
+
+  return {range,reset() {
+    customDuration = undefined;
+    rightEdge = undefined;
+    drag = undefined;
+    tooltip.hidden = true;
+  }};
+}
+
 function isRawParameter(signal) {
   return Boolean(signal.param && sessionMode!=='demo' && !settings.has(signal.address));
 }
@@ -3283,7 +3392,7 @@ function paintPlot(panel,left,right,points) {
     context.lineTo(column,bottom);
     context.stroke();
     context.textAlign = i===0 ? 'left' : i===divisions ? 'right' : 'center';
-    context.fillText(clock(time),column,height-11);
+    context.fillText(clock(time,right-left<10000),column,height-11);
   }
   context.save();
   context.beginPath();
@@ -3338,7 +3447,7 @@ function showPoint(panel,event) {
     const value = displayValue(signal,point.values.get(signal.address));
     return signal.name+': '+(value===undefined ? '—' : numberText(value)+' '+chartUnit(signal));
   });
-  tooltip.textContent = [clock(point.time),...labels].join('\n');
+  tooltip.textContent = [clock(point.time,view.right-view.left<10000),...labels].join('\n');
   tooltip.hidden = false;
   const {scrollLeft,clientWidth} = panel.viewport;
   tooltip.style.left = Math.max(scrollLeft+4,Math.min(x+8,scrollLeft+clientWidth-tooltip.offsetWidth-7))+'px';
@@ -3435,42 +3544,28 @@ function parseTrendCsv(text) {
 
 let trendFile;
 let trendFilePlot;
+let fileNavigation;
 const trendFileResize = new ResizeObserver(paintTrendFile);
 const trendFileDate = new Intl.DateTimeFormat('uk-UA',{dateStyle:'short',timeStyle:'medium'});
 
 function paintTrendFile() {
   if (!trendFile || !$('trendFileDialog').open) return;
   const {points,signals} = trendFile;
-  const start = points[0].time;
-  const end = points.at(-1).time;
-  const duration = Number($('trendFileWindow').value)*1000;
-  const position = $('trendFilePosition');
-  position.hidden = !(duration<end-start);
-  const right = position.hidden ? end : start+position.valueAsNumber;
-  const left = position.hidden ? start : right-duration;
-  const first = points.findIndex(point=>point.time>=left);
-  const visiblePoints = points.slice(Math.max(0,first-1)).filter(point=>point.time<=right);
+  const {left,right} = fileNavigation.range();
   $('trendFileInterval').textContent = trendFileDate.format(left)+' – '+trendFileDate.format(right);
-  position.setAttribute('aria-valuetext',trendFileDate.format(right));
   trendFilePlot.signals = signals.filter(signal=>signal.visible);
   trendFilePlot.tooltip.hidden = true;
-  paintPlot(trendFilePlot,left===right ? left-1000 : left,right,visiblePoints);
-}
-
-function resetTrendFilePosition() {
-  const {points} = trendFile;
-  const span = points.at(-1).time-points[0].time;
-  const position = $('trendFilePosition');
-  position.min = Math.min(span,Number($('trendFileWindow').value)*1000 || 0);
-  position.max = span;
-  position.value = span;
-  paintTrendFile();
+  paintPlot(trendFilePlot,left,right,visibleTrendPoints(points,left,right));
 }
 
 function showTrendFile(data,name) {
   trendFile = data;
   if (!trendFilePlot) {
     trendFilePlot = createPlot('Сигнали із CSV',trendFileResize);
+    fileNavigation = createTrendNavigation(trendFilePlot,$('trendFileWindow'),$('trendFilePosition'),() => {
+      const points = trendFile?.points;
+      if (points) return {start:points[0].time,end:points.at(-1).time};
+    },paintTrendFile);
     $('trendFileChart').append(trendFilePlot.box);
   }
   $('trendFileInfo').textContent = name+' · '+data.sources.join(' / ')+' · Точок: '+data.points.length;
@@ -3492,7 +3587,8 @@ function showTrendFile(data,name) {
   }));
   $('trendFileWindow').value = 'all';
   $('trendFileDialog').showModal();
-  resetTrendFilePosition();
+  fileNavigation.reset();
+  paintTrendFile();
 }
 
 const trendFileInput = $('trendFileInput');
@@ -3511,8 +3607,6 @@ trendFileInput.addEventListener('change',async () => {
     $('openTrendFile').disabled = false;
   }
 });
-$('trendFileWindow').addEventListener('change',resetTrendFilePosition);
-$('trendFilePosition').addEventListener('input',paintTrendFile);
 $('trendFileDialog').addEventListener('close',() => {
   trendFile = undefined;
   trendFilePlot.signals = [];
@@ -3539,9 +3633,10 @@ $('demo').addEventListener('click',() => {
   run(newSession('demo'));
 });
 $('pause').addEventListener('click',() => setPause(frozenAt===null));
-$('clear').addEventListener('click',clearHistory);
+$('clear').addEventListener('click',() => {
+  if (history.length && window.confirm('Очистити всі записані тренди поточного сеансу? Цю дію неможливо скасувати.')) clearHistory();
+});
 $('csv').addEventListener('click',exportCsv);
-$('window').addEventListener('change',requestPlots);
 $('preset').addEventListener('click',pumpPreset);
 $('search').addEventListener('input',listResults);
 $('chooseSignals').addEventListener('click',() => {
