@@ -23,6 +23,23 @@
 
 ## GitHub Pages
 
-`index.html` містить код і стилі. GitHub Pages публікує `index.html` з кореня гілки `main` цього репозиторію. Кнопка RK веде до каталогу Engineering Tools.
+GitHub Pages публікує кореневий `index.html` із гілки `main` репозиторію `mfc710-rs-monitor-pages-test`. Кнопка RK веде до каталогу Engineering Tools.
+
+[Відкрити MFC710 RS Monitor на GitHub Pages](https://roman-khoroshko-tech.github.io/mfc710-rs-monitor-pages-test/)
+
+## Розробка та збірка
+
+Редагуйте розмітку в `src/index.html`, стилі в `src/styles.css` і логіку в `src/app.js`. Маркери `INLINE_CSS` та `INLINE_JS` визначають місця вставки стилів і скрипта в шаблон.
+
+Для збірки потрібен Node.js 22 або новіший. Встановлювати пакети не потрібно. З кореня репозиторію виконайте:
+
+```sh
+node scripts/build.mjs
+node scripts/build.mjs --check
+```
+
+Збірка створює автономний `index.html` у корені. Відкрийте його в Chrome або Edge для локальної перевірки через `file://`. Після змін у `src/` додавайте до коміту джерела та згенерований файл. `--check` перевіряє кореневий файл без перезапису. Команда `node scripts/build.mjs --check-head` порівнює `index.html` з останнього коміту з поточними джерелами.
+
+Перед публікацією перевірте демо, появу даних у трендах, завантаження CSV та відкриття збереженого CSV окремим графіком. Підключення й обмін з приводом перевіряйте окремо з обладнанням.
 
 [Інструкція TWERD MFC710 з панеллю OP‑11](https://twerd.pl/wp-content/uploads/2025/02/dtr-mfc710-op11-en.pdf) · [Web Serial](https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API) · [Engineering Tools](https://roman-khoroshko-tech.github.io/)

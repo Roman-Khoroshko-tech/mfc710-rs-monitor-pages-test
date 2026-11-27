@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Моніторинг, діагностика та карти параметрування TWERD MFC710 через RS-485.">
+<title>MFC710 RS Monitor</title>
+<style>
+<!-- INLINE_CSS -->
+</style>
+</head>
+<body>
+<main>
+  <header class="app-heading">
+    <div><h1>MFC710 RS Monitor</h1><small>Моніторинг і керування TWERD MFC710 · Modbus RTU</small></div>
+    <div class="row">
+      <button id="help" class="topbar-button" type="button" title="Довідка" aria-label="Довідка" aria-haspopup="dialog" aria-controls="helpDialog">?</button>
+      <a id="portal-home" class="topbar-button author-tools" href="https://roman-khoroshko-tech.github.io/" title="Інші інструменти автора" aria-label="Інші інструменти автора"><span aria-hidden="true">RK<span class="author-arrow">↗</span></span></a>
+      <button id="theme" class="topbar-button theme" type="button" aria-label="Увімкнути темну тему" aria-pressed="false">◐</button>
+    </div>
+  </header>
+  <section class="panel connection" aria-label="Підключення">
+    <div class="row">
+      <label>Швидкість, біт/с<select id="baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option></select></label>
+      <label>Адреса ПЧ<input id="address" type="number" value="12" min="1" max="247" step="1" required></label>
+      <button id="connect" class="primary" type="button">Підключити</button>
+      <button id="disconnect" type="button" disabled>Відключити</button>
+      <button id="demo" type="button">Демо</button>
+    </div>
+    <div class="health">
+      <span id="status" class="status" role="status">Відключено</span>
+      <small id="last" class="last">Останнє оновлення –</small>
+    </div>
+    <div id="detail" class="notice muted"></div>
+  </section>
+  <details class="panel rs-guide">
+    <summary>Налаштування MFC710 для керування через RS</summary>
+    <dl>
+      <dt>Підключення</dt><dd><b>4.8</b> – швидкість, <b>4.9</b> – адреса Modbus. У моніторі введи ті самі значення.</dd>
+      <dt>Дозвіл RS</dt><dd><b>4.7</b> – вибери потрібний сигнал дозволу. <b>007 Sw.On</b> означає постійний дозвіл; застосовуй його лише там, де це передбачено схемою керування.</dd>
+      <dt>Пуск / стоп</dt><dd><b>2.4 = 032</b> для A або <b>2.5 = 032</b> для B.</dd>
+      <dt>Частота й напрямок</dt><dd><b>2.2 = 139</b> для A або <b>2.3 = 139</b> для B. Перевір режим <b>1.20</b>, межі <b>2.11 / 2.12</b> і <b>1.40</b> та дозволений напрямок <b>1.65</b>.</dd>
+      <dt>Задатчик ПІД</dt><dd><b>2.60 = 142</b>. Для керування частотою від ПІД – <b>2.2 = 137</b> або <b>2.3 = 137</b> та налаштований вхід зворотного зв’язку <b>2.61</b>.</dd>
+      <dt>Перемикання A/B</dt><dd>На OP‑11 обери для <b>2.1</b> вільну <b>PCH.384–447</b> (за потреби <b>4.6 = 001 Full PCH</b>). Монітор перевіряє призначення. Для перемикання з монітора в обох каналах має бути вибрано пуск через RS (<b>2.4 = 2.5 = 032</b>).</dd>
+      <dt>Стоп і втрата RS</dt><dd>Перевір спосіб штатної зупинки <b>1.64</b>, реакцію і час втрати зв’язку <b>3.60 / 3.61</b>. Скидання аварії, блокування й примусове керування через RS потребують дозволу <b>4.7</b>.</dd>
+    </dl>
+    <p class="hint">Читання та доступні зміни параметрів – у панелі «Параметри ПЧ» під трендами.</p>
+  </details>
+  <div class="layout">
+    <section class="panel" aria-labelledby="chartTitle">
+      <div class="chart-head">
+        <h2 id="chartTitle">Тренди</h2>
+        <div class="row">
+          <button id="chooseSignals" type="button" class="primary">Вибрати сигнали</button>
+          <label>Вікно <select id="window"><option value="5">5 с</option><option value="10">10 с</option><option value="30">30 с</option><option value="60" selected>1 хв</option><option value="300">5 хв</option><option value="900">15 хв</option><option value="custom" disabled hidden></option></select></label>
+          <button id="pause" type="button" aria-pressed="false">
+            <span class="pause-label">Пауза</span>
+            <span class="resume-label">Продовжити</span>
+          </button>
+          <button id="clear" type="button" disabled>Очистити</button>
+          <button id="csv" type="button" disabled>Завантажити CSV</button>
+          <button id="openTrendFile" type="button" aria-describedby="trendFileError">Відкрити CSV</button>
+          <input id="trendFileInput" type="file" accept=".csv,text/csv" hidden>
+        </div>
+      </div>
+      <p id="trendFileError" class="hint" role="status"></p>
+      <section class="poll-panel" aria-labelledby="pollTitle">
+        <h3 id="pollTitle">Оновлення даних</h3>
+        <div class="row">
+          <label>
+            <select id="pollMode" aria-label="Режим оновлення"><option value="auto">Автоматично</option><option value="manual">Вручну</option></select>
+          </label>
+          <label id="manualPoll" hidden>Інтервал, мс
+            <input id="period" type="number" value="500" step="1" aria-describedby="pollMinimum"
+              inputmode="numeric" disabled>
+          </label>
+        </div>
+        <small id="pollMinimum" class="hint"></small>
+        <output id="pollActual" class="hint">Фактичний інтервал – —</output>
+      </section>
+      <input id="liveTrendPosition" class="trend-position" type="range" step="1" aria-label="Положення в історії трендів" hidden>
+      <div id="charts" class="charts"></div>
+      <div id="signals" class="signals" aria-label="Вибрані сигнали"></div>
+    <p id="retention" class="hint">Історія поточного сеансу зберігається в пам’яті вкладки.</p>
+    </section>
+    <aside class="panel commands operator-panel" aria-labelledby="controlsTitle">
+      <h2 id="controlsTitle">Керування ПЧ</h2>
+      <label class="row arm-toggle"><input id="arm" type="checkbox" disabled> Дозволити команди з браузера</label>
+      <form id="frequencyForm" class="row">
+        <label><span>Завдання, <span id="driveUnit">Гц</span></span><input id="frequency" type="number" required min="0" max="500" step="0.1" placeholder="0,0" disabled></label>
+        <label>Напрямок <select id="direction" disabled><option value="1">Вправо</option><option value="-1">Вліво</option></select></label>
+        <button id="setFrequency" type="submit" disabled>Передати завдання</button>
+      </form>
+      <div class="drive-actions">
+        <button id="startDrive" class="primary" type="button" disabled><span aria-hidden="true">▶</span> Пуск</button>
+        <button id="stopDrive" class="danger" type="button" disabled><span aria-hidden="true">■</span> Стоп</button>
+      </div>
+      <p id="stopContext" class="hint" hidden></p>
+      <div id="commandContext" class="muted command-note"></div>
+      <p id="commandResult" class="feedback" role="status"></p>
+      <section aria-labelledby="stateTitle">
+        <h3 id="stateTitle">Стан перетворювача частоти</h3>
+        <div id="flags" class="row" aria-label="Стани ПЧ"></div>
+        <p id="controlSources" class="hint"></p>
+        <p id="liveDirection" class="hint"></p>
+        <p id="modeWord" class="hint" hidden></p>
+        <div class="event-list">
+          <div id="faultRow" class="event-row" data-kind="fault">
+            <div><strong><span aria-hidden="true">⨯</span> Аварія</strong><output id="faultDescription">Немає даних</output></div>
+            <button id="resetFault" type="button" disabled>Скинути</button>
+          </div>
+          <div id="warningRow" class="event-row" data-kind="warning">
+            <div><strong><span aria-hidden="true">△</span> Попередження</strong><output id="warningDescription">Немає даних</output></div>
+          </div>
+        </div>
+      </section>
+      <details class="advanced-controls">
+        <summary>Додаткове керування</summary>
+        <form id="pidForm" class="row">
+          <label>Задатчик ПІД, % <input id="pid" type="number" required min="0" max="100" step="0.1" disabled></label>
+          <button id="setPid" type="submit" disabled>Передати ПІД</button>
+        </form>
+        <div class="row"><button id="switchChannel" type="button" disabled>Перемкнути A/B</button></div>
+        <div class="row">
+          <label>Блокування <select id="blockMode" disabled><option value="4096">За налаштуванням</option><option value="8192">RAMP</option><option value="16384">Вибігом</option></select></label>
+          <button id="setBlock" class="danger" type="button" disabled>Заблокувати</button>
+          <button id="clearBlock" type="button" disabled>Зняти RS-блокування</button>
+        </div>
+        <p id="unblockContext" class="hint" hidden></p>
+        <p id="pidContext" class="hint"></p>
+        <button id="demoFault" type="button" hidden>Імітувати аварію</button>
+      </details>
+      <section aria-labelledby="inputsTitle">
+        <h3 id="inputsTitle">Входи та виходи</h3>
+        <div class="io-list">
+          <h4>Дискретні входи</h4><div id="digitalInputs" class="row"></div>
+          <h4>Аналогові входи</h4><div id="analogInputs" class="row"></div>
+          <h4>Дискретні виходи (реле)</h4><div id="digitalOutputs" class="row"></div>
+          <h4>Аналогові виходи</h4><div id="analogOutputs" class="row"></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+  <details id="driveParameters" class="panel drive-parameters">
+    <summary>Параметри ПЧ</summary>
+    <form class="parameter-tools" id="parameterLookup">
+      <label for="parameterNumber">Точний номер параметра</label>
+      <input id="parameterNumber" type="text" autocomplete="off" placeholder="Наприклад 2.110"
+        pattern="[0-6][.][0-9]{1,3}" aria-describedby="parameterLookupHint" required>
+      <button type="submit">Знайти параметр</button>
+      <small id="parameterLookupHint">Номери від 0.1 до 6.255. Можна запитати параметр поза списком.</small>
+    </form>
+    <p class="hint">Редагування доступне після зупинки ПЧ, зняття команди пуску й увімкнення «Дозволити команди з браузера». Параметри без підтвердженого формату запису доступні для читання.</p>
+    <p id="parameterStatus" class="feedback" role="status"></p>
+    <p id="parameterScanStatus" class="feedback" role="status"></p>
+    <div class="row parameter-tools">
+      <button id="stopParameterScan" type="button" hidden>Зупинити перевірку групи</button>
+      <button id="writeAllParameters" class="primary" type="button" disabled>Записати всі параметри</button>
+      <button id="cancelParameterBatch" type="button" hidden>Зупинити запис</button>
+      <small id="parameterDraftCount" class="hint"></small>
+    </div>
+    <details class="parameter-group">
+      <summary>Карта параметрування</summary>
+      <div class="row parameter-tools">
+        <button id="readParameterMap" type="button">Зчитати карту з ПЧ</button>
+        <button id="stopParameterMap" type="button" hidden>Зупинити зчитування</button>
+        <button id="importParameterMap" type="button">Відкрити карту JSON</button>
+        <input id="parameterMapFile" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div class="row parameter-tools">
+        <button id="saveParameterMap" type="button" disabled>Скачати JSON</button>
+        <button id="saveWordMap" type="button" disabled>Скачати звіт Word</button>
+        <button id="saveReadableMap" type="button" disabled>Скачати CSV для Excel</button>
+        <button id="compareParameterMap" type="button" disabled>Порівняти з ПЧ</button>
+        <button id="restoreParameterMap" type="button" disabled>Записати відмінності</button>
+        <button id="savePartialMap" type="button" hidden>Скачати часткову карту JSON</button>
+      </div>
+      <div class="row parameter-tools">
+        <label>Виконання підключеного ПЧ за шильдиком
+          <select id="parameterMapVariant"><option value="">Не вказано</option><option value="400">400 В</option><option value="500">500 В</option><option value="690">690 В</option></select>
+        </label>
+      </div>
+      <p id="parameterMapInfo" class="hint"></p>
+      <p id="parameterCompatibility" class="hint"></p>
+      <details id="parameterMapDifferences" hidden><summary>Відмінності параметрів</summary><ul id="parameterMapDiffList"></ul></details>
+      <p id="parameterMapStatus" class="feedback" role="status"></p>
+    </details>
+    <div id="parameterGroups" class="parameter-groups"></div>
+  </details>
+  <details id="forcePanel" class="panel commands" style="margin-top:14px">
+    <summary>Примусове керування RS</summary>
+    <div class="row">
+      <label class="row"><input id="forceStart" type="checkbox" disabled> Пуск / стоп</label>
+      <label class="row"><input id="forceSpeed" type="checkbox" disabled> Частота / швидкість</label>
+      <label class="row"><input id="forcePid" type="checkbox" disabled> Задатчик ПІД</label>
+      <button id="applyForce" type="button" disabled>Застосувати</button>
+    </div>
+    <p id="forceState" class="hint"></p>
+    <p class="hint">Тестове заміщення DI ігнорує фізичні сигнали. Режим доступний лише за активного блокування RS та зупиненого привода. Для запуску спочатку поверни фізичні входи, потім зніми RS-блокування.</p>
+    <div id="forceInputs" class="row"></div>
+    <div class="row"><button id="applyInputs" type="button" disabled>Імітувати DI</button><button id="restoreInputs" type="button" disabled>Повернути фізичні DI</button></div>
+  </details>
+</main>
+<dialog id="parameterBatchDialog" aria-labelledby="parameterBatchTitle">
+  <form method="dialog">
+    <h2 id="parameterBatchTitle">Підтвердити запис параметрів</h2>
+    <p>Переконайся, що команди пуску знято з усіх джерел.</p>
+    <p id="parameterBatchSummary" class="hint"></p>
+    <ol id="parameterBatchReview" style="max-height:45vh;overflow:auto"></ol>
+    <div class="row"><button value="cancel" autofocus>Скасувати</button><button id="confirmParameterBatch" class="primary" type="button">Записати</button></div>
+  </form>
+</dialog>
+<dialog id="helpDialog">
+  <h2>Підключення й перша перевірка</h2>
+  <ol>
+    <li>Відкрий файл у настільному Chrome або Edge. USB–RS‑485 адаптер має бути доступний у Windows як COM-порт.</li>
+    <li>Введи швидкість із параметра 4.8 та адресу з 4.9. Формат 8 біт, без парності, 2 стоп-біти (8N2). Натисни «Підключити» й вибери порт.</li>
+    <li>Монітор прочитає регістр 2006, щоб перевірити відповідь ПЧ. Звір «Робота» та інші індикатори з OP‑11. Прочитай 40004 на початковому графіку «Вихідна частота» і звір з параметром 0.4 на OP‑11. Для сирого слова встановлюй множник і знак лише після підтвердження формату; звір у кількох сталих точках.</li>
+  </ol>
+  <h3>Керування через RS</h3>
+  <p>Монітор перевіряє дозвіл RS і активні джерела за станом ПЧ. Пуск і стоп змінюють біт 15 регістра 2000, скидання формує імпульс бітом 1. Блокування використовує біти 12–14. У 2001 записується завдання зі знаком: Гц для U/f, об/хв для векторного режиму. Зміна напрямку доступна після зупинки. Задатчик ПІД записується в 2002. Перемикання A/B записує 0 або 1 лише в RS-точку, вже призначену параметром 2.1. Підтвердження запису звіряється окремим читанням.</p>
+  <p>Кнопка «Стоп» передає штатну команду RS. Для аварійної зупинки використовуй штатний контур шафи. Перед стендовою перевіркою узгодь реакцію ПЧ на втрату RS за 3.60/3.61. Скидання аварії виконуй після усунення причини й зняття команди пуску.</p>
+  <h3>Карта параметрування</h3>
+  <p>JSON містить зчитані слова груп 1–6 і версію ПЗ. Word містить звіт за групами, CSV – таблицю для Excel. Після відкриття JSON порівняй карту з підключеним ПЧ й переглянь список змін. Записуються лише відмінні параметри з підтримуваним форматом запису. Звіт про зчитування відокремлює відсутні регістри від помилок обміну.</p>
+  <h3>Регістр та шкала</h3>
+  <p>У налаштуваннях сигналу вимкни «Автомасштаб», щоб зафіксувати межі графіка. «Окрема вісь Y зліва» показує поділки кольором відповідної кривої. Для PCH з визначеним форматом застосовується масштаб з додатка A. Для програмованих точок і копій сигналів зі змінним форматом можна вручну задати множник і одиницю.</p>
+  <p>Адреси в кадрі FC03 беруться з карти MFC710. Приклади 2006, 1151 і 40004 передаються як числові адреси, без віднімання 1 або 40001. Якщо ПЧ відповідає винятком, його код і адресу видно під статусом. Стани готовності, роботи, аварії й попередження беруться з PCH.061–063 та PCH.065. Коди подій читаються з PCH.206 і PCH.207, описи – за таблицею 6.1.</p>
+  <p>У «Налаштуваннях шкали» кожного сигналу межі задають видимий діапазон, а множник перераховує покази. Для сирих слів вихідної частоти та уставки за замовчуванням використовується 0,1 Гц за відлік (500 → 50 Гц). Якщо показ OP‑11 відрізняється, зміни множник. Якщо для параметра задано множник групи 0, він замінює автоматичний множник сигналу.</p>
+  <p>Для групи 0 додаток C визначає фізичні одиниці, а формат сирого слова для цих регістрів не уточнений. Множник і знак можна задати вручну після звірки. Після зміни формату історія сеансу очищується, щоб не змішувати шкали. У демо фізичні одиниці задає модель симуляції.</p>
+  <p>Автоматичний інтервал фіксований для поточного набору сигналів та швидкості RS‑485. Розрахунок враховує блоки регістрів і запас на відповідь ПЧ. Тайм-аути, запис команд і зчитування параметрів можуть затримати оновлення. Якщо значення не отримано, на графіку буде розрив. Історія в пам’яті обмежена 12 000 циклами.</p>
+  <p>Кнопка «Завантажити CSV» зберігає виміри з трендів. «Відкрити CSV» показує збережений графік. Після натискання «Пауза» та під час перегляду CSV колесо миші змінює масштаб часу. Перетягування графіка або повзунок переміщує вікно за часом. Поле «Вікно» задає тривалість видимого відрізка. Під час паузи виміри продовжують записуватися.</p>
+  <h3>Джерела</h3>
+  <p><a href="https://twerd.pl/wp-content/uploads/2025/02/dtr-mfc710-op11-en.pdf" target="_blank" rel="noopener">Інструкція TWERD MFC710 з панеллю OP‑11, редакція 8.1 (PDF, англійською)</a>. Розділ 13 – зв’язок RS, додаток A – точки PCH, додаток B – функції ПЛК, додаток C – параметри ПЧ.</p>
+  <p>Версія програми 0.1.0-beta.2</p>
+  <form method="dialog"><button>Закрити</button></form>
+</dialog>
+<dialog id="trendFileDialog" aria-labelledby="trendFileTitle">
+  <h2 id="trendFileTitle">Збережений графік</h2>
+  <p id="trendFileInfo" class="hint"></p>
+  <div class="row">
+    <label>Вікно <select id="trendFileWindow"><option value="all">Весь запис</option><option value="5">5 с</option><option value="10">10 с</option><option value="30">30 с</option><option value="60">1 хв</option><option value="300">5 хв</option><option value="900">15 хв</option><option value="custom" disabled hidden></option></select></label>
+    <output id="trendFileInterval" class="hint"></output>
+  </div>
+  <input id="trendFilePosition" class="trend-position" type="range" step="1" aria-label="Положення в записі" hidden>
+  <div id="trendFileChart" class="charts"></div>
+  <div id="trendFileSignals" class="row" role="group" aria-label="Сигнали з файлу"></div>
+  <form method="dialog"><button autofocus>Закрити</button></form>
+</dialog>
+<dialog id="signalDialog">
+  <h2>Сигнали на графіку</h2>
+  <div class="row"><button id="preset" type="button">Насос / ПІД</button><button id="scale" type="button">Масштаби групи 0</button><small id="chosenCount"></small></div>
+  <label for="search" class="hint">Пошук за номером PCH, параметра або назвою</label>
+  <input class="search" id="search" type="search" placeholder="Наприклад PCH.151, 0.4 або струм" autocomplete="off">
+  <div id="results" class="results" aria-label="Результати пошуку"></div>
+  <form method="dialog"><button class="primary">Готово</button></form>
+</dialog>
+<dialog id="scaleDialog">
+  <h2>Масштаби регістрів групи 0</h2>
+  <p>Порожній множник залишає сире 16-бітне слово. Для підтвердженого масштабу введи множник у фізичних одиницях на один відлік і вибери тип числа. Застосування змін очищає історію. Налаштування діють у поточній вкладці.</p>
+  <table><thead><tr><th>Сигнал</th><th>Множник</th><th>Тип</th></tr></thead><tbody id="scaleRows"></tbody></table>
+  <form id="scaleForm" method="dialog"><button value="cancel">Скасувати</button> <button id="applyScale" type="button" class="primary">Застосувати</button></form>
+</dialog>
+<script>
+<!-- INLINE_JS -->
+</script>
+</body>
+</html>
