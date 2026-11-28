@@ -22,7 +22,7 @@
   await test('D3 · ручний план спочатку конфігурує блок, потім вмикає ПЛК',()=>{
     const current=newSession('real');
     const word=address=>({1037:0,1040:1,1061:0,2000:0,2003:0,2006:0}[address]);
-    for(const addr of [1037,1040,1061,2000,2003,2006]) latest.set(addr,{raw:word(addr),fresh:true});
+    for(const addr of [1037,1040,1061,2000,2003,2006]) latest.set(addr,{raw:word(addr),fresh:true,mono:performance.now()});
     $('arm').checked=true;
     parameterValues.set(45144,{word:0});
     parameterValues.set(46001,{word:0});
@@ -54,7 +54,7 @@
   function armDrive(drive) {
     const current=newSession('real');
     for (const [address,word] of drive.words) {
-      latest.set(address,{raw:word,value:word,fresh:true});
+      latest.set(address,{raw:word,value:word,fresh:true,mono:performance.now()});
       if (address>=40000) parameterValues.set(address,{word});
     }
     $('arm').checked=true;
@@ -307,6 +307,104 @@
     equal(parseTrendCsv(previousCsv).points[0].values.get(40004),0);
   });
 
+  await test('D7 · застарілий дозвіл RS не приймається',()=>{
+    newSession('real');
+    latest.set(1040,{raw:1,fresh:true,mono:performance.now()-30000,time:Date.now()-30000,period:500});
+    equal(currentWord(1040),undefined);
+  });
+  await test('D4/D8/D9 · час блоків, відновлення сусіда та зв’язок журналу з історією',async()=>{
+    const wait=waitForPoll;
+    const current=newSession('real');
+    let cycles=0;
+    source={close:async()=>{},read:async(first,count)=>{
+      if(first<=40004 && first+count>40004) throw Object.assign(new RtuError('exception','02'),{exceptionCode:2});
+      return Array(count).fill(0);
+    }};
+    try {
+      waitForPoll=async()=>{if(++cycles===8) await stopSession();};
+      await run(current);
+      const file=diagnosticExport();
+      const last=file.cycles.filter(row=>row.blocks?.length).at(-1);
+      equal(last.samples.find(s=>s.address===40004).quality,'unavailable');
+      equal(last.samples.find(s=>s.address===40005).value,0);
+      const block=last.blocks.find(b=>b.first===40005);
+      equal(file.events.some(e=>e.tx===block.tx && e.result==='ok'),true);
+      equal(block.end>=block.start,true);
+      equal(file.counters.partial>0,true);
+      const parsed=diagnosticTrend(JSON.stringify(file));
+      const index=last.csvRow-2;
+      equal(parsed.points[index].values.get(40005),0);
+      equal(parsed.points[index].values.has(40004),false);
+      equal(sampleTime(parsed.points[index],sampleBlock(parsed.points[index],40005)),
+        sampleTime(history[index],sampleBlock(history[index],40005)));
+      const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+      let blob;
+      URL.createObjectURL=value=>{blob=value;return create.call(URL,value);};
+      HTMLAnchorElement.prototype.click=()=>{};
+      try {$('diagnosticSave').click();} finally {URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click;}
+      const downloaded=JSON.parse(await blob.text());
+      equal(downloaded.session,file.session);
+      equal(downloaded.events.some(e=>e.tx===block.tx && e.cycle===last.cycle),true);
+      equal(downloaded.cycles[index].samples.find(s=>s.address===40004).reason,'unavailable');
+    } finally {waitForPoll=wait;source=null;}
+  });
+  await test('D5 · Canvas розриває лінію після тривалої часової паузи',()=>{
+    const signal=selected.get(40004),t0=Date.UTC(2026,0,1);
+    const ctx=sharedPlot.canvas.getContext('2d'),actions=[],color='#123456';
+    const move=ctx.moveTo,line=ctx.lineTo;
+    ctx.moveTo=function(...args){if(this.strokeStyle===color)actions.push('M');return move.apply(this,args);};
+    ctx.lineTo=function(...args){if(this.strokeStyle===color)actions.push('L');return line.apply(this,args);};
+    const points=[0,100,200,5000].map(ms=>({time:t0+ms,period:100,values:new Map([[40004,0]])}));
+    try {paintPlot({...sharedPlot,signals:[{...signal,color}]},t0,t0+6000,points);}
+    finally {ctx.moveTo=move;ctx.lineTo=line;}
+    equal(actions,['M','L','L','M']);
+  });
+  await test('Canvas · штатний повільний канал переживає незапланований цикл, помилка розриває криву',()=>{
+    const a=41020,color='#123456',t0=Date.UTC(2026,0,1);
+    const signal={...selected.get(40004),address:a,color};
+    const points=[0,500,3000,3500,6000].map((ms,i)=>({time:t0+ms,end:ms,period:500,
+      blocks:[{first:a,count:1,result:['ok','not-scheduled','ok','timeout','ok'][i]}],
+      values:i%2===0 ? new Map([[a,i===0?-1:0]]) : new Map()}));
+    const ctx=sharedPlot.canvas.getContext('2d'),actions=[],move=ctx.moveTo,line=ctx.lineTo;
+    ctx.moveTo=function(...args){if(this.strokeStyle===color)actions.push('M');return move.apply(this,args);};
+    ctx.lineTo=function(...args){if(this.strokeStyle===color)actions.push('L');return line.apply(this,args);};
+    try {paintPlot({...sharedPlot,signals:[signal]},t0,t0+7000,points);}
+    finally {ctx.moveTo=move;ctx.lineTo=line;}
+    equal(actions,['M','L','M']);
+  });
+  await test('Нуль до втрати зв’язку старіє на картці, новий сеанс очищає кеш 02',async()=>{
+    const drive=fakeDrive([[41030,12]]);
+    const current=armDrive(drive);
+    current.diagnostics.isolation.fail(11,1);
+    const a=40004;
+    latest.set(a,{value:0,raw:0,time:Date.now(),mono:performance.now()-10000,fresh:true,period:500});
+    latest.get(1040).mono=performance.now()-10000;
+    ageReadings();
+    equal(selected.get(a).output.dataset.stale,'true');
+    equal(currentWord(1040),undefined);
+    queueParameterWrite(parameterCatalog.get(41030),{value:'1.4'});
+    equal(queuedCommand,null);
+    equal(drive.writes,[]);
+    equal(history.length,0);
+    await stopSession('USB');
+    equal(current.diagnostics.counters.disconnect,1);
+    equal(newSession('real').diagnostics.isolation.unavailable.size,0);
+    await stopSession();
+  });
+  await test('Затримка перед самим FC06 вичерпує давність перевірок стану',async()=>{
+    const drive=fakeDrive([[41030,12]]);
+    const current=armDrive(drive),log=current.diagnostics;
+    let now=log.now();
+    log.now=()=>now;
+    const verified=drive.writeVerified.bind(drive);
+    drive.writeVerified=async(...args)=>{now+=6000;return verified(...args);};
+    parameterDrafts.set(41030,'1.4');
+    writeAllParameters();
+    $('confirmParameterBatch').click();
+    await handleCommand(current,drive);
+    equal(drive.writes,[]);
+    equal($('parameterOutcome').firstChild.textContent.includes('Відхилено'),true);
+  });
   const output=document.createElement('pre');
   output.id='test-result';
   output.textContent=encodeURIComponent(JSON.stringify(results));

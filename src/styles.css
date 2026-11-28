@@ -41,3 +41,5 @@ canvas.trend-navigable{cursor:grab;touch-action:pan-y}
 canvas.trend-navigable:active{cursor:grabbing}
 #trendFileError:empty{margin:0}
 #trendFileError:not(:empty){color:var(--red)}
+
+#diagnosticsPanel{margin-top:8px}#diagnosticsPanel summary{cursor:pointer}#diagnosticsPanel .row label{display:flex;align-items:center;gap:6px}#diagnosticsPanel input{width:auto}#diagnosticLog{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:12px}

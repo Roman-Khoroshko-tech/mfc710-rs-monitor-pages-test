@@ -5,6 +5,11 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = new URL('../', import.meta.url);
+const [mode,revision,...extra]=process.argv.slice(2);
+const benchmark=mode==='--benchmark';
+if (extra.length || mode && !benchmark || revision && !/^[a-f0-9]{7,40}$/i.test(revision)) {
+  throw new Error('Використання: node scripts/browser-check.mjs [--benchmark [SHA]]');
+}
 const candidates = [
   process.env.CHROME_BIN,
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -17,14 +22,15 @@ const directory = mkdtempSync(join(tmpdir(), 'mfc710-browser-'));
 function openFile(file) {
   return execFileSync(browser, [
     '--headless', '--disable-gpu', '--no-first-run', '--disable-background-networking',
-    '--user-data-dir='+join(directory,'profile'), '--virtual-time-budget=12000', '--dump-dom', pathToFileURL(file).href
+    '--user-data-dir='+join(directory,'profile'), ...(benchmark ? [] : ['--virtual-time-budget=12000']), '--dump-dom', pathToFileURL(file).href
   ], {encoding:'utf8', timeout:60000, maxBuffer:16*1024*1024, windowsHide:true, stdio:['ignore','pipe','pipe']});
 }
 try {
   const htmlPath = fileURLToPath(new URL('index.html', root));
   if (!openFile(htmlPath).includes('id="show-40004"')) throw new Error('Автономний HTML не створив початкових карток.');
-  const html = readFileSync(htmlPath,'utf8');
-  const checks = readFileSync(new URL('tests/browser-cases.js',root),'utf8');
+  const html=revision ? execFileSync('git',['show',revision+':index.html'],{cwd:fileURLToPath(root),encoding:'utf8'}) :
+    readFileSync(htmlPath,'utf8');
+  const checks = readFileSync(new URL(benchmark ? 'tests/poll-benchmark.js' : 'tests/browser-cases.js',root),'utf8');
   const file = join(directory,'checks.html');
   writeFileSync(file,html.replace('</body>',()=>'<script>\n'+checks+'\n</script></body>'));
   const result = openFile(file).match(/<pre id="test-result">([^<]+)<\/pre>/);

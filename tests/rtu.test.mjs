@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import rtu from '../src/rtu.js';
+import measurements from '../src/measurements.js';
 
 const {crc16,fc03,rtuRequest,inspectResponse,SerialRtu} = rtu;
 function response(bytes) {
@@ -108,4 +109,30 @@ test('Скасування в момент передачі не надсила�
   const {transport,sent}=open(t);
   await assert.rejects(transport.writeVerified(41030,14,()=>{throw Error('cancel');}),/cancel/);
   assert.deepEqual(sent,[]);
+});
+
+test('Пізній RX без запиту відкидається, неоднозначна відповідь FC03 не стає виміром',async t=>{
+  let deliver,respond=false;
+  const {transport}=open(t,(frame,emit)=>{deliver=emit;if(respond)emit(response([1,3,2,0,42]));});
+  const log=new measurements.SessionDiagnostics('rtu',{unit:1});
+  log.detail=true;
+  transport.diagnostics=log;
+  await assert.rejects(transport.read(10,1,25),{code:'timeout'});
+  deliver(response([1,3,2,0,21]));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(log.counters.unsolicited,1);
+  respond=true;
+  await assert.rejects(transport.read(11,1,100),{code:'ambiguous'});
+  assert.deepEqual(await transport.read(11,1,100),[42]);
+  assert.deepEqual(log.events.values().filter(e=>e.type==='transaction').map(e=>e.result),['timeout','ambiguous','ok']);
+  assert.equal(log.frames.values().filter(f=>f.direction==='TX').length,3);
+});
+test('Неповний кадр і вичерпання бюджету до TX реєструються окремо',async t=>{
+  const {transport,sent}=open(t,(_frame,emit)=>emit([1,3,2,0]));
+  const log=new measurements.SessionDiagnostics('rtu',{unit:1});
+  transport.diagnostics=log;
+  await assert.rejects(transport.read(10,1,25),{code:'incomplete'});
+  await assert.rejects(transport.read(12,1,25,performance.now()-1),{code:'budget'});
+  assert.equal(sent.length,1);
+  assert.equal(log.counters.incomplete,1);
 });

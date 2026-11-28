@@ -481,6 +481,24 @@ let session = null;
 let source = null;
 let sessionMode = null;
 let lastGood = null;
+let diagnostics = null;
+const diagnosticsVersion='0.1.0-beta.4';
+let displayProfile;
+function readingIsFresh(address,reading) {
+  const planned=reading?.period ?? session?.period ?? 500;
+  const period=Math.max(planned,Math.min(1.5*planned,reading?.actualPeriod || planned));
+  return (!session?.diagnostics || reading?.generation===undefined || reading.generation===session.diagnostics.generation) &&
+    freshReading(reading,performance.now(),period,!slowPollAddresses.includes(address) && (auxiliary.includes(address) || flags.some(f=>f.address===address)));
+}
+function measurementProfile(signals) {
+  if (displayProfile && displayProfile.refs.length===signals.length && signals.every((s,i)=>displayProfile.refs[i]===s)) return displayProfile.profile;
+  const channels=signals.map(s=>({address:s.address,name:s.name,code:s.param || s.code,unit:chartUnit(s),
+    format:s.param ? (settings.get(s.address) || {type:'uint16'}) : (s.format || {type:s.kind}),
+    displayFactor:displaySettings.get(s.address)?.factor ?? defaultDisplayFactor(s)}));
+  const profile={id:++diagnostics.profileSequence,channels};
+  displayProfile={profile,refs:signals.slice()};
+  return profile;
+}
 let frozenAt = null;
 let liveWindowBeforePause;
 let connecting = false;
@@ -593,7 +611,7 @@ function updateControls() {
 }
 function currentWord(address) {
   const reading = latest.get(address);
-  return reading?.fresh ? (reading.raw ?? reading.value) : undefined;
+  return readingIsFresh(address,reading) ? (reading.raw ?? reading.value) : undefined;
 }
 function describeEvent(active,code) {
   if (active===undefined) return 'Немає даних';
@@ -610,7 +628,7 @@ function updateReadouts() {
       return;
     }
     const reading = latest.get(flag.address);
-    const on = !reading?.fresh ? 'unknown' : String(reading.value!==0);
+    const on = !readingIsFresh(flag.address,reading) ? 'unknown' : String(reading.value!==0);
     const node = statusNodes[i];
     node.dataset.on = on;
     node.textContent = flag.name+' '+(on==='unknown' ? '?' : on==='true' ? '●' : '○');
@@ -644,9 +662,10 @@ function updateReadouts() {
     const reading = latest.get(address);
     const unit = physicalDisplayUnit(signal);
     const value = displayValue(signal,reading?.value);
-    signal.output.textContent = Number.isFinite(value) ? numberText(value)+(unit ? ' '+unit : '') : '—';
-    signal.output.dataset.stale = String(Boolean(reading && !reading.fresh));
-    signal.output.title = reading && !reading.fresh ? 'Застарілі дані від '+clock(reading.time) : signal.meta.textContent;
+    const stale=Boolean(reading && !readingIsFresh(address,reading));
+    signal.output.textContent = Number.isFinite(value) ? numberText(value)+(unit ? ' '+unit : '')+(stale ? ' · застаріле' : '') : '—';
+    signal.output.dataset.stale = String(stale);
+    signal.output.title = stale ? 'Застарілі дані від '+clock(reading.time) : signal.meta.textContent;
   }
   $('retention').textContent = trimmed ? 'Збережено останні 12 000 циклів. CSV містить доступну історію сеансу.' :
     'Історія поточного сеансу зберігається в пам’яті вкладки.';
@@ -749,6 +768,7 @@ function createScaleInputs(signal) {
     const boundsValid = Number.isFinite(min) && Number.isFinite(max) && min<max;
     const factorValid = factor===undefined || Number.isFinite(factor) && factor>0;
     const previous = displaySettings.get(signal.address) || {};
+    displayProfile=null;
     displaySettings.set(signal.address,{
       ...previous,
       auto:auto || (!boundsValid && previous.auto!==false),
@@ -870,6 +890,11 @@ function applyScales() {
   $('scaleDialog').close();
 }
 function clearHistory() {
+  if (diagnostics && history.length) {
+    diagnostics.cleared+=history.length;
+    diagnostics.event('history-cleared',{count:history.length});
+  }
+  displayProfile=null;
   history.length = 0;
   sessionSignals.clear();
   selected.forEach((signal,address)=>sessionSignals.set(address,signal));
@@ -886,7 +911,17 @@ function setPause(on) {
   requestPlots();
 }
 function newSession(mode) {
-  session = {mode,start:Date.now()};
+  diagnostics=mode==='real' ? new SessionDiagnostics(crypto.randomUUID(),{unit:Number($('address').value),
+    baudRate:Number($('baud').value),dataBits:8,stopBits:2,parity:'none',flowControl:'none'}) : null;
+  if (diagnostics) {
+    diagnostics.profileSequence=0;
+    diagnostics.cleared=0;
+    diagnostics.detail=$('diagnosticFrames').checked;
+    diagnostics.event('session-open');
+    if (source instanceof SerialRtu) source.diagnostics=diagnostics;
+  }
+  session = {mode,start:Date.now(),diagnostics};
+  displayProfile=null;
   sessionMode = mode;
   resetPollTiming();
   resetParameterValues();
@@ -895,32 +930,60 @@ function newSession(mode) {
   commandFeedback('');
   lastGood = null;
   latest.clear();
+  history.length=0;
   clearHistory();
   renderSignals();
+  updateDiagnostics();
   return session;
 }
-function record(time,rawWords,signals,retained=[]) {
+function record(time,rawWords,signals,retained=[],cycle) {
+  const mono=performance.now();
+  const received=new Map();
+  if (cycle) for (const block of cycle.blocks) if (block.words) {
+    for(let i=0;i<block.words.length;i++) received.set(block.first+i,block.end);
+  }
+  const stamp=address=>{
+    const arrival=received.get(address) ?? mono;
+    return {mono:arrival,actualPeriod:cycle?.interval,time:cycle ? diagnostics.at(arrival) : time,generation:cycle?.generation,
+      period:slowPollAddresses.includes(address) ? slowPollMaxAge : cycle?.period ?? session?.period ?? 500};
+  };
   const values = new Map();
   const watched = new Map(signals.map(signal=>[signal.address,signal]));
   for (const flag of flags) watched.set(flag.address,{kind:'logic',...flag});
   for (const address of auxiliary) {
-    if (rawWords.has(address)) latest.set(address,{value:rawWords.get(address),fresh:true,time});
+    if (rawWords.has(address)) latest.set(address,{value:rawWords.get(address),fresh:true,...stamp(address)});
     else if (!retained.includes(address) && latest.has(address)) latest.get(address).fresh = false;
   }
   for (const [address,signal] of watched) {
     if (rawWords.has(address)) {
       const value = decode(signal,rawWords.get(address));
-      latest.set(address,{value,raw:rawWords.get(address),fresh:true,time});
+      if (!Number.isFinite(value) || !Number.isFinite(displayValue(signal,value))) {
+        if (latest.has(address)) latest.get(address).fresh=false;
+        if(cycle) diagnostics.counters.invalid++;
+        continue;
+      }
+      latest.set(address,{value,raw:rawWords.get(address),fresh:true,...stamp(address)});
       if (!flags.some(flag=>flag.address===address) || signals.some(signal=>signal.address===address)) values.set(address,value);
-    } else if (latest.has(address)) latest.get(address).fresh = false;
+    } else if (!retained.includes(address) && latest.has(address)) latest.get(address).fresh = false;
   }
   if (currentWord(1040)===0 && $('arm').checked) {
     $('arm').checked = false;
     commandFeedback('Дозвіл команд скинуто: ПЧ вимкнув дозвіл RS (PCH.040 = 0).','bad');
   }
-  if (rawWords.size) lastGood = time;
-  history.push({time,values});
+  if (rawWords.size) lastGood = cycle && diagnostics.lastSuccess!==undefined ? diagnostics.at(diagnostics.lastSuccess) : time;
+  const point=cycle || {};
+  if(cycle) {
+    point.profile=measurementProfile(signals);
+    point.values=values;
+    const scheduled=signals.filter(s=>sampleQuality(point,s.address).quality!=='not-scheduled').length;
+    diagnostics.finish(point,values.size,scheduled);
+    time=diagnostics.at(point.end);
+  }
+  point.time=time;
+  point.values=values;
+  history.push(point);
   if (history.length>maxHistory) {
+    if(diagnostics) diagnostics.evicted=(diagnostics.evicted || 0)+1;
     history.shift();
     trimmed = true;
   }
@@ -939,7 +1002,7 @@ function pollPlan(signals,skip=[],includeSlow=false) {
   const essential = [...flags.map(flag=>flag.address),...auxiliary]
     .filter(address=>!skip.includes(address) && (includeSlow || !slowPollAddresses.includes(address)));
   const known = new Set([...essential,...skip]);
-  const remaining = signals.map(signal=>signal.address).filter(address=>!known.has(address));
+  const remaining = signals.map(signal=>signal.address).filter(address=>!known.has(address) && (includeSlow || !slowPollAddresses.includes(address)));
   return [...registerBlocks(essential),...registerBlocks(remaining)];
 }
 function wirePeriod(blocks,baud) {
@@ -1030,6 +1093,19 @@ async function connect() {
 async function stopSession(message) {
   if (!session) return;
   const previous = source;
+  const log=session.diagnostics;
+  if (log) {
+    if(message) log.counters.disconnect++;
+    log.event('session-close',{reason:message || 'operator'});
+    log.closed=true;
+    if (log.inFlight) {
+      const {cycle,signals,words}=log.inFlight;
+      cycle.reason=message ? 'disconnect' : 'session-ended';
+      for (const block of cycle.blocks) if(block.result==='in-flight') block.result=cycle.reason;
+      record(log.at(log.now()),words,signals,[],cycle);
+      log.inFlight=null;
+    }
+  }
   source = null;
   session = null;
   const abandonedPlan = queuedCommand?.kind==='parameterPlan' ? queuedCommand : null;
@@ -1042,7 +1118,14 @@ async function stopSession(message) {
   resetPollTiming();
   resetParameterValues();
   if (abandonedPlan) showPlanOutcome(abandonedPlan,abandonedPlan.value.map(({address})=>({address,status:'pending'})),new Error('Сеанс завершено до виконання плану.'));
-  if (history.length) record(Date.now(),new Map(),[...selected.values()]);
+  if (history.length) {
+    if (log) {
+      const end=log.now();
+      history.push({cycle:log.cycle,time:log.at(end),end,reason:message?'disconnect':'session-ended',values:new Map(),profile:displayProfile?.profile});
+      if (history.length>maxHistory) {history.shift();trimmed=true;log.evicted=(log.evicted || 0)+1;}
+    } else record(Date.now(),new Map(),[...selected.values()]);
+  }
+  updateDiagnostics();
   latest.forEach(reading=>{ reading.fresh = false; });
   updateReadouts();
   status(message || (previous ? 'Відключено' : 'Демо зупинено'),message ? 'bad' : '');
@@ -1129,6 +1212,9 @@ function requestCommand(kind,value) {
   wakePoll?.();
 }
 async function executeDriveCommand(transport,{kind,value},stillPermitted,onWrite) {
+  const log=session?.diagnostics;
+  log?.checkClock();
+  let checkedAt=log?.now(),checkedGeneration=log?.generation;
   const [startSignal,,,rsPermission] = await transport.read(1037,4);
   const [sourceWord,pidSource,modeWord] = await transport.read(2004,3);
   const [controlWord,reference] = await transport.read(2000,2);
@@ -1140,6 +1226,11 @@ async function executeDriveCommand(transport,{kind,value},stillPermitted,onWrite
     check(stillPermitted(),'Дозвіл із браузера знято або сеанс перервано');
     await transport.writeVerified(address,word,()=>{
       check(stillPermitted(),'Дозвіл із браузера знято або сеанс перервано');
+      if (log) {
+        log.checkClock();
+        check(log.generation===checkedGeneration && log.now()-checkedAt<=2500,
+          'Перерва після перевірки стану ПЧ. Повтори зчитування перед командою.');
+      }
       onWrite();
     });
   };
@@ -1167,6 +1258,9 @@ async function executeDriveCommand(transport,{kind,value},stillPermitted,onWrite
       throw new RtuError('interlock','Параметр '+spec.id+' вже змінився. Звір поточне значення та повтори дію.');
     }
     check(word===value.word,'Значення відрізняється від підтвердженого плану.');
+    log?.checkClock();
+    checkedAt=log?.now();
+    checkedGeneration=log?.generation;
     const [startAgain,,,permissionAgain] = await transport.read(1037,4);
     const [modeAgain] = await transport.read(2006,1);
     if (!permissionAgain) throw new RtuError('rs-denied','ПЧ вимкнув дозвіл RS (PCH.040)');
@@ -1309,6 +1403,7 @@ async function handleParameterPlan(current,transport,command) {
     for (const row of results) if (row.status==='unknown' || row.status==='rejected') parameterValues.delete(row.address);
     if (failure?.code==='io' && session===current) await stopSession(failure.message);
     if (session && session!==current) return;
+    current.diagnostics?.event('parameter-plan',{counts:results.reduce((counts,row)=>{counts[row.status]=(counts[row.status] || 0)+1;return counts;},{}),reason:failure?.message});
     showPlanOutcome(command,results,failure);
     refreshParameterRows();
   } finally {
@@ -1368,10 +1463,12 @@ async function handleCommand(current,transport) {
 }
 async function run(current) {
   const transport = source;
-  let probe = current.mode==='real';
+  const log=current.diagnostics;
   while (session===current) {
     if (queuedCommand) {
-      await handleCommand(current,transport);
+      if(log) { log.phase='command'; log.event('command-start',{kind:queuedCommand.kind}); }
+      try { await handleCommand(current,transport); }
+      finally { if(log) { log.event('command-end');log.phase='idle'; } }
       current.nextSlowRead = 0;
     }
     if (session!==current) return;
@@ -1380,65 +1477,41 @@ async function run(current) {
     const configuration = pollConfiguration(signals);
     let words = new Map();
     let retained = [];
+    let cycle;
+    let ioError;
     if (current.mode==='demo') {
       words = demoWords((Date.now()-current.start)/1000,signals);
       status(words.size ? 'Демо · симуляція' : 'Демо · втрата зв’язку','demo',
         words.size ? 'Сценарій насоса, дані змодельовано.' : 'Симульований тайм-аут відповіді.');
     } else {
-      const issues = [];
-      let answered = false;
-      if (probe) {
-        try {
-          const [mode] = await transport.read(2006,1);
-          words.set(2006,mode);
-          answered = true;
-          probe = false;
-        } catch (error) {
-          if (session!==current) return;
-          if (error.code==='io') return stopSession(error.message);
-          answered = error.code==='exception';
-          if (answered) probe = false;
-          issues.push('2006 – '+error.message);
-        }
-      }
-      if (!probe) {
-        let consecutiveMisses = 0;
-        const includeSlow = start>=(current.nextSlowRead ?? 0);
-        const blocks = pollPlan(signals,[...words.keys()],includeSlow);
-        if (includeSlow) current.nextSlowRead = start+slowPollMaxAge;
-        else if (latest.get(1040)?.fresh) retained = slowPollAddresses.filter(address=>{
-          const reading = latest.get(address);
-          return reading?.fresh && Date.now()-reading.time<=slowPollMaxAge;
-        });
-        for (const {first,count} of blocks) {
-          try {
-            const values = await transport.read(first,count);
-            if (session!==current) return;
-            values.forEach((value,index)=>words.set(first+index,value));
-            answered = true;
-            consecutiveMisses = 0;
-          } catch (error) {
-            if (session!==current) return;
-            if (error.code==='io') return stopSession(error.message);
-            issues.push(first+(count>1 ? '–'+(first+count-1) : '')+' – '+error.message);
-            if (error.code==='exception') {
-              answered = true;
-              consecutiveMisses = 0;
-            } else if (++consecutiveMisses>=2) break;
-          }
-        }
-      }
+      current.period=getPeriod(configuration);
+      if (log.retry) {log.isolation.reset();log.probe=true;log.retry=false;log.event('recheck-addresses');}
+      cycle=log.begin(current.period);
+      const slowDue=start>=(current.nextSlowRead ?? 0);
+      if (slowDue) current.nextSlowRead=start+slowPollMaxAge;
+      const result=await collectPoll(log,cycle,transport,skip=>pollPlan(signals,skip,slowDue),signals,()=>session===current);
       if (session!==current) return;
-      if (!words.has(1040) || !words.has(2006)) retained = [];
-      status(answered ? 'ПЧ відповідає' : 'ПЧ не відповідає',answered ? 'good' : 'bad',
-        issues.length ? issues.join(' · ') : 'Обмін Modbus RTU · FC03');
+      words=result.words;
+      ioError=result.ioError;
+      if (!slowDue && words.has(1040) && words.has(2006)) retained=slowPollAddresses;
     }
     const ended = performance.now();
-    record(Date.now(),words,signals,retained);
-    if (configuration.key===pollConfiguration().key) trackPoll(configuration,ended);
+    record(log ? log.at(ended) : Date.now(),words,signals,retained,cycle);
+    if (log) {
+      log.inFlight=null;
+      const {valid,scheduled,answered}=log.summary;
+      const complete=valid>0 && valid===scheduled && cycle.blocks.every(b=>['ok','not-scheduled'].includes(b.result));
+      status(complete ? 'Обмін повний' :
+        answered ? 'Вузол відповідає · неповні дані' : 'Немає підтвердженої відповіді',complete ? 'good' : 'bad',
+        'Канали '+valid+' із '+scheduled+' · відсутні '+(scheduled-valid));
+      updateDiagnostics();
+      if (ioError) return stopSession(ioError.message);
+    }
+    if (configuration.key===pollConfiguration().key) trackPoll(configuration,log ? start : ended);
     if (current.mode==='real' && !queuedCommand) {
       const deadline = start+getPeriod(configuration);
       for (let step=0;step<4 && session===current && !queuedCommand;step++) {
+        log.phase='service';
         if (pendingParameterAddress!==undefined && parameterReadQueue.length) await readParameterStep(current,transport);
         else if (parameterMapJob) await readParameterMapStep(current,transport);
         else if (parameterReadQueue.length) await readParameterStep(current,transport);
@@ -1448,6 +1521,7 @@ async function run(current) {
       }
       if (session!==current) return;
     }
+    if(log) log.phase='idle';
     await waitForPoll(Math.max(0,getPeriod()-(performance.now()-start)));
   }
 }
@@ -2013,6 +2087,8 @@ async function readParameterStep(current,transport) {
     const words = await transport.read(first,count);
     if (session!==current || generation!==parameterReadGeneration) return;
     words.forEach((word,i)=>parameterValues.set(first+i,{word}));
+    if (current.diagnostics && first<=firmwareAddress && firmwareAddress<first+words.length)
+      current.diagnostics.firmware=words[firmwareAddress-first];
   } catch (error) {
     if (session!==current || generation!==parameterReadGeneration) return;
     if (error.code==='io') return stopSession(error.message);
@@ -2297,6 +2373,7 @@ async function readParameterMapStep(current,transport) {
       if (registerWord(words[0])) job.words.set(first,words[0]);
     } else if (firmware) {
       job.firmware = registerWord(words[0]) ? words[0] : null;
+      if(current.diagnostics && job.firmware!==null) current.diagnostics.firmware=job.firmware;
     } else {
       for (let i=0;i<count;i++) {
         if (registerWord(words[i])) job.words.set(first+i,words[i]);
@@ -2671,7 +2748,7 @@ function syncPlots() {
   if (!sharedPlot) {
     sharedPlot = createPlot('Графік вибраних сигналів');
     liveNavigation = createTrendNavigation(sharedPlot,$('window'),$('liveTrendPosition'),
-      () => frozenAt!==null && history.length && history[0].time<=frozenAt && {start:history[0].time,end:frozenAt},paintPlots);
+      () => frozenAt!==null && history.length && history[0].time<=frozenAt && {start:firstTrendTime(history[0]),end:frozenAt},paintPlots);
     $('charts').append(sharedPlot.box);
   }
   sharedPlot.signals = [...selected.values()].filter(signal=>signal.visible);
@@ -2718,11 +2795,16 @@ function paintPlots() {
   paintPlot(sharedPlot,left,right,visibleTrendPoints(history,left,right));
 }
 
+function firstTrendTime(point) {
+  let first=point.time;
+  for(const block of point.blocks || []) if(block.result==='ok') first=Math.min(first,sampleTime(point,block));
+  return first;
+}
 function visibleTrendPoints(points,left,right) {
   const first = points.findIndex(point=>point.time>=left);
   if (first<0) return [];
   const visible = [];
-  for (let i=Math.max(0,first-1); i<points.length && points[i].time<=right; i++) visible.push(points[i]);
+  for (let i=Math.max(0,first-1); i<points.length && firstTrendTime(points[i])<=right; i++) visible.push(points[i]);
   return visible;
 }
 
@@ -2981,17 +3063,23 @@ function paintPlot(panel,left,right,points) {
   context.clip();
   for (const signal of signals) {
     const scale = scales.get(scaleKey(signal));
-    let previous;
+    let previous,previousTime,previousGeneration;
     context.strokeStyle = context.fillStyle = traceColor(signal.color);
     context.lineWidth = 1.8;
     context.beginPath();
     for (const point of points) {
       const value = displayValue(signal,point.values.get(signal.address));
+      const block=sampleBlock(point,signal.address);
       if (value===undefined) {
-        previous = undefined;
+        if (block?.result!=='not-scheduled') previous=undefined;
         continue;
       }
-      const xx = x(point.time);
+      const time=sampleTime(point,block);
+      const period=signal.legacyCsv ? signal.filePeriod : slowPollAddresses.includes(signal.address) ? slowPollMaxAge : point.period;
+      if (cadenceGap(time-previousTime,period) || previousGeneration!==point.generation) previous=undefined;
+      previousTime=time;
+      previousGeneration=point.generation;
+      const xx=x(time);
       const yy = y(value,scale);
       if (previous===undefined) {
         context.fillRect(xx-1,yy-1,3,3);
@@ -3026,7 +3114,9 @@ function showPoint(panel,event) {
   const point = view.points.reduce((best,row) => Math.abs(row.time-time)<Math.abs(best.time-time) ? row : best);
   const labels = panel.signals.map(signal => {
     const value = displayValue(signal,point.values.get(signal.address));
-    return signal.name+': '+(value===undefined ? '—' : numberText(value)+' '+chartUnit(signal));
+    const block=sampleBlock(point,signal.address);
+    return signal.name+': '+(value===undefined ? '—' : numberText(value)+' '+chartUnit(signal))+
+      (block?.end===undefined ? '' : ' · RX '+clock(sampleTime(point,block),true));
   });
   tooltip.textContent = [clock(point.time,view.right-view.left<10000),...labels].join('\n');
   tooltip.hidden = false;
@@ -3034,6 +3124,98 @@ function showPoint(panel,event) {
   tooltip.style.left = Math.max(scrollLeft+4,Math.min(x+8,scrollLeft+clientWidth-tooltip.offsetWidth-7))+'px';
   tooltip.style.top = '22px';
 }
+function diagnosticExport() {
+  const log=diagnostics;
+  if (!log) return null;
+  const profiles=new Map();
+  const cycles=history.map((point,index)=>{
+    const channels=point.profile?.channels || [];
+    if (point.profile) profiles.set(point.profile.id,channels);
+    return {cycle:point.cycle,profile:point.profile?.id,csvRow:index+2,trendUtc:new Date(point.time).toISOString(),
+      start:point.start,end:point.end,period:point.period,interval:point.interval,generation:point.generation,
+      reason:point.reason,blocks:point.blocks || [],samples:channels.map(channel=>{
+        const {address}=channel,{quality,reason,block}=sampleQuality(point,address);
+        const value=point.values.get(address);
+        return {address,quality,reason,tx:block?.tx,value:value===undefined ? undefined : value*channel.displayFactor,
+          csvValue:displayValue(sessionSignals.get(address) || channel,value)};
+      })};
+  });
+  const events=log.events.values();
+  return {format:'mfc710-rs-diagnostics',version:1,appVersion:diagnosticsVersion,session:log.id,
+    serial:log.serial,device:{model:'MFC710',firmware:log.firmware ?? null},
+    clock:{monoOrigin:log.origin,utcOrigin:new Date(log.utcOrigin).toISOString(),unit:'ms'},
+    csvChannels:[...sessionSignals.values()].map(s=>({address:s.address,unit:chartUnit(s)})),
+    poll:{mode:$('pollMode').value,slowPeriod:slowPollMaxAge,last:log.summary},profiles:Object.fromEntries(profiles),
+    limits:{cycles:maxHistory,evictedCycles:log.evicted || 0,clearedCycles:log.cleared,firstCycle:cycles[0]?.cycle,
+      lastCycle:cycles.at(-1)?.cycle,events:log.events.limit,evictedEvents:log.events.dropped,
+      firstEvent:events[0]?.seq,lastEvent:events.at(-1)?.seq,frames:log.frames.limit,evictedFrames:log.frames.dropped},
+    counters:{...log.counters},statistics:{window:256,transactions:durationStats(log.transactions.values()),cycles:durationStats(log.durations.values())},
+    unavailable:[...log.isolation.unavailable],events,frames:log.frames.values(),cycles};
+}
+function updateDiagnostics() {
+  const log=diagnostics;
+  $('diagnosticSave').disabled=!log;
+  $('diagnosticRetry').disabled=!log || log.closed;
+  if (!log) {
+    $('diagnosticHealth').textContent='Очікування сеансу RS-485.';
+    $('diagnosticStats').textContent=$('diagnosticLog').textContent='';
+    return;
+  }
+  const summary=log.summary;
+  const fresh=[...selected.keys()].filter(a=>currentWord(a)!==undefined).length;
+  const errors=Object.entries(log.counters).filter(([k])=>['timeout','crc','format','exception','incomplete','ambiguous','io','closed'].includes(k)).reduce((n,[,v])=>n+v,0);
+  const stamp=log.lastSuccess===undefined ? '—' : clock(log.at(log.lastSuccess),true);
+  $('diagnosticHealth').textContent=(log.closed ? 'Порт закритий' : 'Порт відкритий')+
+    ' · відповідь вузла у циклі '+(summary?.answered ? 'є' : '—')+' · актуальні '+fresh+'/'+selected.size+
+    ' · отримано '+(summary?.valid ?? 0)+'/'+(summary?.scheduled ?? 0)+' · останній успішний обмін '+stamp+
+    ' · транзакцій успішно '+log.counters.ok+' · помилок '+errors;
+  if (!$('diagnosticsPanel').open) return;
+  if (log.nextDetailUpdate>log.now() && !log.closed) return;
+  log.nextDetailUpdate=log.now()+500;
+  const stats=durationStats(log.transactions.values());
+  $('diagnosticStats').textContent=(stats ? 'Транзакції, мс · мін '+numberText(Math.round(stats.min))+' · сер '+Math.round(stats.mean)+
+    ' · макс '+Math.round(stats.max)+' · p95 '+Math.round(stats.p95) : 'Очікування транзакцій')+
+    ' · тайм-аути '+log.counters.timeout+' · CRC '+log.counters.crc+' · винятки '+log.counters.exception+
+    ' · недоступні адреси '+log.isolation.unavailable.size+' · витіснено подій '+log.events.dropped;
+  $('diagnosticLog').textContent=log.events.values().slice(-6).map(e=>
+    '#'+e.seq+' '+clock(log.at(e.mono),true)+' · '+e.type+(e.tx ? ' #'+e.tx+' FC'+e.fn+' @'+e.first : '')+
+    ' '+(e.result || e.reason || '')+(e.exceptionCode ? ' ('+e.exceptionCode+')' : '')).join('\n');
+}
+$('diagnosticsPanel').addEventListener('toggle',updateDiagnostics);
+$('diagnosticFrames').addEventListener('change',()=>{if(diagnostics) diagnostics.detail=$('diagnosticFrames').checked;});
+$('diagnosticRetry').addEventListener('click',()=>{
+  if (!session?.diagnostics) return;
+  // Застосувати між циклами, коли діагностичний запит уже завершився.
+  diagnostics.retry=true;
+  wakePoll?.();
+});
+$('diagnosticSave').addEventListener('click',()=>{
+  const data=diagnosticExport();
+  if (!data) return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;link.download='mfc710-diagnostics-'+data.session+'.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+function ageReadings() {
+  if (!session?.diagnostics) return;
+  diagnostics.checkClock();
+  let changed=false;
+  for(const [address,reading] of latest) if(reading.fresh && !readingIsFresh(address,reading)) {
+    reading.fresh=false;changed=true;
+  }
+  if(changed) {
+    if(!commandBusy && currentWord(1040)===undefined) $('arm').checked=false;
+    updateReadouts();
+    if (![...selected.keys()].some(a=>currentWord(a)!==undefined)) status('Дані застаріли','bad','Очікування нового виміру.');
+    updateDiagnostics();
+  }
+}
+setInterval(ageReadings,500);
+document.addEventListener('visibilitychange',()=>{
+  session?.diagnostics?.event('visibility',{state:document.visibilityState});
+  ageReadings();
+});
 function exportCsv() {
   if (!history.length) return;
   const signals = [...sessionSignals.values()];
@@ -3120,7 +3302,37 @@ function parseTrendCsv(text) {
   }
   if (!hasValues) throw new Error('У файлі немає вимірів для перегляду.');
   points.sort((a,b)=>a.time-b.time);
+  for (const signal of signals) {signal.legacyCsv=true;signal.filePeriod=csvCadence(points,signal.address);}
   return {signals,points,sources:[...sources]};
+}
+
+function diagnosticTrend(text) {
+  const file=JSON.parse(text);
+  if (file?.format!=='mfc710-rs-diagnostics' || file.version!==1 || !Array.isArray(file.csvChannels) ||
+      !Array.isArray(file.cycles) || !file.cycles.length || file.cycles.length>maxHistory) throw new Error('Потрібен файл діагностики MFC710 версії 1.');
+  const names=new Map();
+  for(const channels of Object.values(file.profiles)) for(const channel of channels) names.set(channel.address,channel);
+  const signals=file.csvChannels.map(({address,unit},i)=>{
+    if(!Number.isInteger(address) || typeof unit!=='string') throw new Error('Некоректний канал діагностики.');
+    const channel=names.get(address);
+    return {address,name:channel?.name ?? String(address),code:channel?.code ?? String(address),csvUnit:unit,
+      kind:channel?.format?.type,color:palette[i%palette.length],visible:true};
+  });
+  let previous=-Infinity;
+  const points=file.cycles.map(row=>{
+    const time=Date.parse(file.clock.utcOrigin)+(row.end-file.clock.monoOrigin);
+    if(!Number.isFinite(Date.parse(row.trendUtc)) || Math.abs(time-Date.parse(row.trendUtc))>=1.01 || !Number.isFinite(time) || time<previous || !Number.isFinite(row.end) ||
+        !Array.isArray(row.blocks) || !Array.isArray(row.samples)) throw new Error('Некоректний цикл діагностики.');
+    previous=time;
+    const values=new Map(row.samples.filter(s=>s.quality==='valid' && Number.isFinite(s.csvValue)).map(s=>[s.address,s.csvValue]));
+    const blocks=row.blocks.map(({first,count,end,result})=>{
+      if(!Number.isInteger(first) || !Number.isInteger(count) || count<1 || count>125 ||
+          end!==undefined && !Number.isFinite(end)) throw new Error('Некоректний блок діагностики.');
+      return {first,count,end,result};
+    });
+    return {time,end:row.end,period:row.period,generation:row.generation,blocks,values};
+  });
+  return {signals,points,sources:['Діагностика RS-485']};
 }
 
 let trendFile;
@@ -3142,10 +3354,10 @@ function paintTrendFile() {
 function showTrendFile(data,name) {
   trendFile = data;
   if (!trendFilePlot) {
-    trendFilePlot = createPlot('Сигнали із CSV',trendFileResize);
+    trendFilePlot = createPlot('Сигнали з файлу',trendFileResize);
     fileNavigation = createTrendNavigation(trendFilePlot,$('trendFileWindow'),$('trendFilePosition'),() => {
       const points = trendFile?.points;
-      if (points) return {start:points[0].time,end:points.at(-1).time};
+      if (points) return {start:firstTrendTime(points[0]),end:points.at(-1).time};
     },paintTrendFile);
     $('trendFileChart').append(trendFilePlot.box);
   }
@@ -3181,9 +3393,10 @@ trendFileInput.addEventListener('change',async () => {
   $('openTrendFile').disabled = true;
   $('trendFileError').textContent = '';
   try {
-    showTrendFile(parseTrendCsv(await file.text()),file.name);
+    const text=await file.text();
+    showTrendFile(text.trimStart().startsWith('{') ? diagnosticTrend(text) : parseTrendCsv(text),file.name);
   } catch (error) {
-    $('trendFileError').textContent = 'Не вдалося відкрити CSV. '+error.message;
+    $('trendFileError').textContent = 'Не вдалося відкрити файл тренду. '+error.message;
   } finally {
     $('openTrendFile').disabled = false;
   }

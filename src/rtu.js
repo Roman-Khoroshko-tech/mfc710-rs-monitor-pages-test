@@ -52,14 +52,14 @@ function inspectResponse(bytes,request) {
       const descriptions = {1:'недопустима функція',2:'недопустима адреса',3:'недопустиме значення',4:'помилка пристрою'};
       const error = new RtuError('exception','Виняток Modbus '+frame[2]+(descriptions[frame[2]] ? ' – '+descriptions[frame[2]] : ''));
       error.exceptionCode = frame[2];
-      return {error};
+      return {error,offset,length,sawCrc,sawFormat};
     }
     if (writeReply) {
-      if (request.frame.every((byte,index)=>frame[index]===byte)) return {words:[]};
+      if (request.frame.every((byte,index)=>frame[index]===byte)) return {words:[],offset,length,sawCrc,sawFormat};
       sawFormat = true;
       continue;
     }
-    return {words:Array.from({length:request.count}, (_,i) => (frame[3+2*i]<<8)|frame[4+2*i])};
+    return {offset,length,sawCrc,sawFormat,words:Array.from({length:request.count}, (_,i) => (frame[3+2*i]<<8)|frame[4+2*i])};
   }
   return {sawCrc,sawFormat};
 }
@@ -74,6 +74,7 @@ class SerialRtu {
     this.canWriteParameter = canWriteParameter;
     this.lastRx = -Infinity;
     this.nextTx = 0;
+    this.unresolvedReads = new Set();
     this.active = true;
     this.reader = port.readable.getReader();
     this.writer = port.writable.getWriter();
@@ -87,17 +88,38 @@ class SerialRtu {
         if (done) break;
         this.lastRx = performance.now();
         const pending = this.pending;
-        if (!pending) continue;
-        pending.bytes = pending.bytes.concat(Array.from(value)).slice(-1024);
+        const log=this.diagnostics;
+        log?.frame('RX',value,pending?.tx?.tx);
+        if (!pending) {
+          if (log) {
+            log.counters.unsolicited++;
+            log.event('discard',{reason:'no-pending-request',bytes:value.length});
+          }
+          continue;
+        }
+        const overflow=pending.bytes.length+value.length-1024;
+        if(overflow>0) log?.event('discard',{reason:'rx-buffer-limit',bytes:overflow,tx:pending.tx?.tx});
+        pending.bytes=pending.bytes.concat(Array.from(value.slice(-1024))).slice(-1024);
         // Деякі адаптери повертають локальне ехо запиту перед відповіддю.
         const echo = pending.frame;
         if (echo[1]===3 && pending.bytes.length>=echo.length && echo.every((byte,i) => pending.bytes[i]===byte)) {
           pending.bytes.splice(0,echo.length);
+          log?.event('discard',{reason:'fc03-local-echo',tx:pending.tx?.tx,bytes:echo.length});
         }
         const result = inspectResponse(pending.bytes,pending);
+        if (log && result.sawCrc && !pending.sawCrc) {
+          log.event('discard',{tx:pending.tx?.tx,reason:'bad-crc'});
+          log.counters.crcDuringRx=(log.counters.crcDuringRx || 0)+1;
+        }
         pending.sawCrc ||= result.sawCrc;
         pending.sawFormat ||= result.sawFormat;
-        if (result.words || result.error) this.settle(result.error,result.words);
+        if (result.words || result.error) {
+          const discarded=pending.bytes.length-result.length;
+          if (discarded) log?.event('discard',{reason:'outside-matched-frame',tx:pending.tx?.tx,bytes:discarded});
+          if (echo[1]===3 && result.words && this.unresolvedReads.delete(pending.count)) {
+            this.settle(new RtuError('ambiguous','Після тайм-ауту відповідь FC03 цієї довжини неоднозначна'));
+          } else this.settle(result.error,result.words);
+        }
       }
     } catch (error) {
       if (error.message) reason += ' – '+error.message;
@@ -111,11 +133,16 @@ class SerialRtu {
     if (!pending) return;
     this.pending = null;
     clearTimeout(pending.timer);
+    if (pending.tx) {
+      this.diagnostics.endTx(pending.tx,error);
+      const offset=40051-pending.tx.first;
+      if (!error && pending.tx.fn===3 && offset>=0 && offset<words.length) this.diagnostics.firmware=words[offset];
+    }
     if (error) pending.reject(error);
     else pending.resolve(words);
   }
-  read(address,count,timeout=650) {
-    return this.exchange(fc03(this.unit,address,count),count,timeout);
+  read(address,count,timeout=650,deadline=Infinity) {
+    return this.exchange(fc03(this.unit,address,count),count,timeout,undefined,deadline);
   }
   async writeVerified(address,value,beforeSend) {
     if (!([2000,2001,2002,2003].includes(address) || address>=1384 && address<=1447 || this.canWriteParameter(address)) ||
@@ -128,28 +155,42 @@ class SerialRtu {
       throw error;
     }
     const [actual] = await this.read(address,1);
-    if (actual!==value) throw new RtuError('verify','Зворотне читання '+address+' не підтвердило запис');
+    if (actual!==value) {
+      this.diagnostics?.event('readback-mismatch',{first:address,expected:value,actual});
+      throw new RtuError('verify','Зворотне читання '+address+' не підтвердило запис');
+    }
   }
-  async exchange(frame,count,timeout,beforeSend) {
+  async exchange(frame,count,timeout,beforeSend,deadline=Infinity) {
     if (!this.active) throw new RtuError('closed','COM-порт закрито');
     if (this.busy) throw new RtuError('busy','Попередній запит ще виконується');
     this.busy = true;
     try {
       let wait = Math.max(this.nextTx,this.lastRx+this.silence)-performance.now();
       while (this.active && wait>0) {
-        await delay(wait);
+        const remaining=deadline-performance.now();
+        if (remaining<=0) throw new RtuError('budget','Вичерпано час діагностичного читання');
+        await delay(Math.min(wait,remaining));
         wait = Math.max(this.nextTx,this.lastRx+this.silence)-performance.now();
       }
       if (!this.active) throw new RtuError('closed','COM-порт закрито');
+      const remaining=deadline-performance.now();
+      if (remaining<=0) throw new RtuError('budget','Вичерпано час діагностичного читання');
+      timeout=Math.min(timeout,remaining);
       beforeSend?.();
       return await new Promise((resolve,reject) => {
         const pending = {unit:this.unit,count,frame,bytes:[],resolve,reject};
+        const log=this.diagnostics;
+        pending.tx=log?.startTx(this.unit,frame[1],frame[2]*256+frame[3],frame[1]===6 ? 1 : count);
+        log?.frame('TX',frame,pending.tx?.tx);
         this.pending = pending;
         pending.timer = setTimeout(() => {
           // Відкинь пізні кадри перед наступним запитом, бо FC03 не повертає адресу регістра.
           this.nextTx = performance.now()+timeout;
+          if (frame[1]===3) this.unresolvedReads.add(count);
+          if (pending.bytes.length) log?.event('discard',{tx:pending.tx?.tx,reason:'unmatched-before-timeout',bytes:pending.bytes.length});
           const error = pending.sawCrc ? new RtuError('crc','Помилка CRC') :
-            pending.sawFormat ? new RtuError('format','Некоректний формат відповіді') : new RtuError('timeout','Тайм-аут відповіді');
+            pending.sawFormat ? new RtuError('format','Некоректний формат відповіді') :
+            pending.bytes.length ? new RtuError('incomplete','Неповний або незіставлений кадр') : new RtuError('timeout','Тайм-аут відповіді');
           this.settle(error);
         },timeout);
         this.writeTask = this.writer.write(frame).catch(error => {

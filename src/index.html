@@ -32,6 +32,17 @@
       <small id="last" class="last">Останнє оновлення –</small>
     </div>
     <div id="detail" class="notice muted"></div>
+    <details id="diagnosticsPanel">
+      <summary>Діагностика RS-485</summary>
+      <p id="diagnosticHealth" class="hint">Очікування сеансу RS-485.</p>
+      <p id="diagnosticStats" class="hint"></p>
+      <div class="row">
+        <label><input id="diagnosticFrames" type="checkbox"> Записувати байти TX/RX</label>
+        <button type="button" id="diagnosticRetry" disabled>Повторно перевірити адреси</button>
+        <button type="button" id="diagnosticSave" disabled>Зберегти діагностику JSON</button>
+      </div>
+      <pre id="diagnosticLog" aria-label="Останні події"></pre>
+    </details>
   </section>
   <details class="panel rs-guide">
     <summary>Налаштування MFC710 для керування через RS</summary>
@@ -59,8 +70,8 @@
           </button>
           <button id="clear" type="button" disabled>Очистити</button>
           <button id="csv" type="button" disabled>Завантажити CSV</button>
-          <button id="openTrendFile" type="button" aria-describedby="trendFileError">Відкрити CSV</button>
-          <input id="trendFileInput" type="file" accept=".csv,text/csv" hidden>
+          <button id="openTrendFile" type="button" aria-describedby="trendFileError">Відкрити CSV / діагностику</button>
+          <input id="trendFileInput" type="file" accept=".csv,.json,text/csv,application/json" hidden>
         </div>
       </div>
       <p id="trendFileError" class="hint" role="status"></p>
@@ -229,10 +240,10 @@
   <p>У «Налаштуваннях шкали» кожного сигналу межі задають видимий діапазон, а множник перераховує покази. Для сирих слів вихідної частоти та уставки за замовчуванням використовується 0,1 Гц за відлік (500 → 50 Гц). Якщо показ OP‑11 відрізняється, зміни множник. Якщо для параметра задано множник групи 0, він замінює автоматичний множник сигналу.</p>
   <p>Для групи 0 додаток C визначає фізичні одиниці, а формат сирого слова для цих регістрів не уточнений. Множник і знак можна задати вручну після звірки. Після зміни формату історія сеансу очищується, щоб не змішувати шкали. У демо фізичні одиниці задає модель симуляції.</p>
   <p>Автоматичний інтервал фіксований для поточного набору сигналів та швидкості RS‑485. Розрахунок враховує блоки регістрів і запас на відповідь ПЧ. Тайм-аути, запис команд і зчитування параметрів можуть затримати оновлення. Якщо значення не отримано, на графіку буде розрив. Історія в пам’яті обмежена 12 000 циклами.</p>
-  <p>Кнопка «Завантажити CSV» зберігає виміри з трендів. «Відкрити CSV» показує збережений графік. Після натискання «Пауза» та під час перегляду CSV колесо миші змінює масштаб часу. Перетягування графіка або повзунок переміщує вікно за часом. Поле «Вікно» задає тривалість видимого відрізка. Під час паузи виміри продовжують записуватися.</p>
+  <p>Кнопка «Завантажити CSV» зберігає виміри з трендів. «Відкрити CSV / діагностику» показує збережений графік. У діагностичному JSON доступні час отримання кожного блока та причини пропусків. Після натискання «Пауза» та під час перегляду CSV колесо миші змінює масштаб часу. Перетягування графіка або повзунок переміщує вікно за часом. Поле «Вікно» задає тривалість видимого відрізка. Під час паузи виміри продовжують записуватися.</p>
   <h3>Джерела</h3>
   <p><a href="https://twerd.pl/wp-content/uploads/2025/02/dtr-mfc710-op11-en.pdf" target="_blank" rel="noopener">Інструкція TWERD MFC710 з панеллю OP‑11, редакція 8.1 (PDF, англійською)</a>. Розділ 13 – зв’язок RS, додаток A – точки PCH, додаток B – функції ПЛК, додаток C – параметри ПЧ.</p>
-  <p>Версія програми 0.1.0-beta.3</p>
+  <p>Версія програми 0.1.0-beta.4</p>
   <form method="dialog"><button>Закрити</button></form>
 </dialog>
 <dialog id="trendFileDialog" aria-labelledby="trendFileTitle">
@@ -262,6 +273,7 @@
   <form id="scaleForm" method="dialog"><button value="cancel">Скасувати</button> <button id="applyScale" type="button" class="primary">Застосувати</button></form>
 </dialog>
 <script>
+<!-- INLINE_MEASUREMENTS -->
 <!-- INLINE_RTU -->
 <!-- INLINE_PARAMETERS -->
 <!-- INLINE_JS -->
