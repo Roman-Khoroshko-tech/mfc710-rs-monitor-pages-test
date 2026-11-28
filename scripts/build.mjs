@@ -10,6 +10,8 @@ const readSource = path => normalizeNewlines(readFileSync(new URL(path, root), '
 function buildHtml() {
   const sources = new Map([
     ['<!-- INLINE_CSS -->\n', 'src/styles.css'],
+    ['<!-- INLINE_RTU -->\n', 'src/rtu.js'],
+    ['<!-- INLINE_PARAMETERS -->\n', 'src/parameters.js'],
     ['<!-- INLINE_JS -->\n', 'src/app.js'],
   ]);
   const template = readSource('src/index.html');
@@ -18,7 +20,7 @@ function buildHtml() {
       throw new Error(`У src/index.html має бути рівно один маркер ${marker.trim()}.`);
     }
   }
-  return template.replace(/<!-- INLINE_(?:CSS|JS) -->\n/g, marker => readSource(sources.get(marker)));
+  return template.replace(/<!-- INLINE_(?:CSS|RTU|PARAMETERS|JS) -->\n/g, marker => readSource(sources.get(marker)));
 }
 
 try {

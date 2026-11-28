@@ -394,7 +394,8 @@ const pchFormats = new Map([
     .map(n=>[n,{unit:'%',divisor:10}]),
   ...[137,150,154,155,157,186].map(n=>[n,{unit:'%',divisor:10,signed:true}]),
   ...[133,164,165,166,...range(168,174)].map(n=>[n,{unit:'Гц',divisor:10,signed:true}]),
-  ...[167,188,189].map(n=>[n,{unit:'Гц',divisor:10}]),
+  [188,minimumReferenceFrequency],
+  ...[167,189].map(n=>[n,{unit:'Гц',divisor:10}]),
   [190,{unit:'хв',divisor:1}],[195,{unit:'хв',divisor:1}]
 ]);
 const catalog = Array.from({length:512}, (_,n) => {
@@ -420,169 +421,6 @@ signalGroups.push(
 const scaledParameters = signalGroups.flatMap(([,signals])=>signals.filter(signal=>signal.param));
 function range(first,last) {
   return Array.from({length:last-first+1}, (_,index) => first+index);
-}
-function crc16(bytes) {
-  let crc = 0xffff;
-  for (const value of bytes) {
-    crc ^= value;
-    for (let bit=0; bit<8; bit++) crc = crc & 1 ? (crc >>> 1) ^ 0xa001 : crc >>> 1;
-  }
-  return crc;
-}
-function fc03(unit,address,count) {
-  if (![unit,address,count].every(Number.isInteger) || unit<1 || unit>247 || address<0 || count<1 || count>125 || address+count>65536) throw new RangeError('Некоректні параметри FC03');
-  return rtuRequest(unit,3,address,count);
-}
-function rtuRequest(unit,fn,address,data) {
-  const bytes = Uint8Array.of(unit,fn,address>>8,address&255,data>>8,data&255,0,0);
-  const crc = crc16(bytes.subarray(0,6));
-  bytes[6] = crc & 255;
-  bytes[7] = crc >> 8;
-  return bytes;
-}
-class RtuError extends Error {
-  constructor(code,message) {
-    super(message);
-    this.code = code;
-  }
-}
-function inspectResponse(bytes,request) {
-  let sawCrc = false;
-  let sawFormat = false;
-  const functionCode = request.frame[1];
-  for (let offset=0; offset+2<=bytes.length; offset++) {
-    if (bytes[offset]!==request.unit) continue;
-    const fn = bytes[offset+1];
-    if (fn!==functionCode && fn!==(functionCode|0x80)) continue;
-    const exception = fn===(functionCode|0x80);
-    const writeReply = fn===6;
-    const count = bytes[offset+2];
-    if (!exception && !writeReply && count!==request.count*2) {
-      if (count!==undefined) sawFormat = true;
-      continue;
-    }
-    const length = exception ? 5 : writeReply ? 8 : 5+count;
-    if (offset+length>bytes.length) continue;
-    const frame = bytes.slice(offset,offset+length);
-    const expected = frame[length-2] | (frame[length-1]<<8);
-    if (crc16(frame.slice(0,-2))!==expected) {
-      sawCrc = true;
-      continue;
-    }
-    if (exception) {
-      const descriptions = {1:'недопустима функція',2:'недопустима адреса',3:'недопустиме значення',4:'помилка пристрою'};
-      const error = new RtuError('exception','Виняток Modbus '+frame[2]+(descriptions[frame[2]] ? ' – '+descriptions[frame[2]] : ''));
-      error.exceptionCode = frame[2];
-      return {error};
-    }
-    if (writeReply) {
-      if (request.frame.every((byte,index)=>frame[index]===byte)) return {words:[]};
-      sawFormat = true;
-      continue;
-    }
-    return {words:Array.from({length:request.count}, (_,i) => (frame[3+2*i]<<8)|frame[4+2*i])};
-  }
-  return {sawCrc,sawFormat};
-}
-const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
-const rtuSilence = baud => Math.max(4,Math.ceil(3.5*11*1000/baud));
-class SerialRtu {
-  constructor(port,unit,baud,onLost) {
-    this.port = port;
-    this.unit = unit;
-    this.silence = rtuSilence(baud);
-    this.onLost = onLost;
-    this.lastRx = -Infinity;
-    this.nextTx = 0;
-    this.active = true;
-    this.reader = port.readable.getReader();
-    this.writer = port.writable.getWriter();
-    this.readTask = this.receive();
-  }
-  async receive() {
-    let reason = 'COM-порт від’єднано';
-    try {
-      while (this.active) {
-        const {value,done} = await this.reader.read();
-        if (done) break;
-        this.lastRx = performance.now();
-        const pending = this.pending;
-        if (!pending) continue;
-        pending.bytes = pending.bytes.concat(Array.from(value)).slice(-1024);
-        // Деякі адаптери повертають локальне ехо запиту перед відповіддю.
-        const echo = pending.frame;
-        if (echo[1]===3 && pending.bytes.length>=echo.length && echo.every((byte,i) => pending.bytes[i]===byte)) {
-          pending.bytes.splice(0,echo.length);
-        }
-        const result = inspectResponse(pending.bytes,pending);
-        pending.sawCrc ||= result.sawCrc;
-        pending.sawFormat ||= result.sawFormat;
-        if (result.words || result.error) this.settle(result.error,result.words);
-      }
-    } catch (error) {
-      if (error.message) reason += ' – '+error.message;
-    } finally {
-      this.reader.releaseLock();
-      if (this.active) this.onLost(reason);
-    }
-  }
-  settle(error,words) {
-    const pending = this.pending;
-    if (!pending) return;
-    this.pending = null;
-    clearTimeout(pending.timer);
-    if (error) pending.reject(error);
-    else pending.resolve(words);
-  }
-  read(address,count,timeout=650) {
-    return this.exchange(fc03(this.unit,address,count),count,timeout);
-  }
-  async writeVerified(address,value) {
-    if (!([2000,2001,2002,2003].includes(address) || address>=1384 && address<=1447 || parameterCatalog.get(address)?.format) ||
-        !Number.isInteger(address) || !Number.isInteger(value) || value<0 || value>65535) throw new RangeError('Некоректний запис FC06');
-    await this.exchange(rtuRequest(this.unit,6,address,value),0,650);
-    const [actual] = await this.read(address,1);
-    if (actual!==value) throw new RtuError('verify','Зворотне читання '+address+' не підтвердило запис');
-  }
-  async exchange(frame,count,timeout) {
-    if (!this.active) throw new RtuError('closed','COM-порт закрито');
-    if (this.busy) throw new RtuError('busy','Попередній запит ще виконується');
-    this.busy = true;
-    try {
-      let wait = Math.max(this.nextTx,this.lastRx+this.silence)-performance.now();
-      while (this.active && wait>0) {
-        await delay(wait);
-        wait = Math.max(this.nextTx,this.lastRx+this.silence)-performance.now();
-      }
-      if (!this.active) throw new RtuError('closed','COM-порт закрито');
-      return await new Promise((resolve,reject) => {
-        const pending = {unit:this.unit,count,frame,bytes:[],resolve,reject};
-        this.pending = pending;
-        pending.timer = setTimeout(() => {
-          // Відкинь пізні кадри перед наступним запитом, бо FC03 не повертає адресу регістра.
-          this.nextTx = performance.now()+timeout;
-          const error = pending.sawCrc ? new RtuError('crc','Помилка CRC') :
-            pending.sawFormat ? new RtuError('format','Некоректний формат відповіді') : new RtuError('timeout','Тайм-аут відповіді');
-          this.settle(error);
-        },timeout);
-        this.writeTask = this.writer.write(frame).catch(error => {
-          if (this.pending===pending) this.settle(new RtuError('io','Помилка COM-порту – '+error.message));
-        });
-      });
-    } finally {
-      this.busy = false;
-    }
-  }
-  async close() {
-    if (!this.active) return;
-    this.active = false;
-    this.settle(new RtuError('closed','COM-порт закрито'));
-    await this.reader.cancel().catch(() => {});
-    await this.readTask;
-    await this.writer.abort().catch(() => {});
-    this.writer.releaseLock();
-    await this.port.close();
-  }
 }
 function registerBlocks(addresses) {
   const blocks = [];
@@ -661,9 +499,6 @@ const numberText = value => format.format(value);
 const preciseTimeFormat = new Intl.DateTimeFormat('uk-UA',{hour:'2-digit',minute:'2-digit',second:'2-digit',fractionalSecondDigits:3});
 const clock = (value,precise=false) => (precise ? preciseTimeFormat : timeFormat).format(value);
 
-function signed(raw) {
-  return raw>=32768 ? raw-65536 : raw;
-}
 function axisName(signal) {
   if (signal.param) return sessionMode==='demo' || settings.has(signal.address) ? signal.unit : 'Сире слово · uint16';
   if (signal.kind==='logic') return 'Дискретні · 0 / 1';
@@ -677,7 +512,7 @@ function decode(signal,raw) {
     return configured ? (configured.signed ? signed(raw) : raw)*configured.factor : raw;
   }
   if (signal.kind==='logic') return Number(raw!==0);
-  if (signal.format) return (signal.format.signed ? signed(raw) : raw)/signal.format.divisor;
+  if (signal.format) return physicalWord(signal.format,raw);
   return raw;
 }
 function status(message,tone='',detail='') {
@@ -1179,7 +1014,7 @@ async function connect() {
     port = await navigator.serial.requestPort();
     await port.open({baudRate,dataBits:8,stopBits:2,parity:'none',flowControl:'none'});
     opened = true;
-    source = new SerialRtu(port,unit,baudRate,message => stopSession(message));
+    source = new SerialRtu(port,unit,baudRate,message => stopSession(message),address=>Boolean(parameterCatalog.get(address)?.format));
     const current = newSession('real');
     status('COM-порт відкрито','','Пробне читання регістра 2006…');
     run(current);
@@ -1197,6 +1032,7 @@ async function stopSession(message) {
   const previous = source;
   source = null;
   session = null;
+  const abandonedPlan = queuedCommand?.kind==='parameterPlan' ? queuedCommand : null;
   queuedCommand = null;
   commandBusy = false;
   wakePoll?.();
@@ -1205,6 +1041,7 @@ async function stopSession(message) {
   closing = Boolean(previous);
   resetPollTiming();
   resetParameterValues();
+  if (abandonedPlan) showPlanOutcome(abandonedPlan,abandonedPlan.value.map(({address})=>({address,status:'pending'})),new Error('Сеанс завершено до виконання плану.'));
   if (history.length) record(Date.now(),new Map(),[...selected.values()]);
   latest.forEach(reading=>{ reading.fresh = false; });
   updateReadouts();
@@ -1301,8 +1138,10 @@ async function executeDriveCommand(transport,{kind,value},stillPermitted,onWrite
   };
   const write = async (address,word) => {
     check(stillPermitted(),'Дозвіл із браузера знято або сеанс перервано');
-    onWrite();
-    await transport.writeVerified(address,word);
+    await transport.writeVerified(address,word,()=>{
+      check(stillPermitted(),'Дозвіл із браузера знято або сеанс перервано');
+      onWrite();
+    });
   };
   if (!rsPermission) throw new RtuError('rs-denied','ПЧ не дозволяє керування RS (PCH.040)');
   const stopped = running===0 && !(modeWord&1);
@@ -1313,19 +1152,27 @@ async function executeDriveCommand(transport,{kind,value},stillPermitted,onWrite
     check(noStart,'Зупини ПЧ та зніми всі команди пуску');
     const [overrides] = await transport.read(2003,1);
     check(overrides!==undefined && !(overrides&0x8000),'Спочатку поверни фізичні DI');
-    const word = encodeParameter(spec,value.input);
+    const dependencies = new Map(value.guards);
+    const word = encodeParameter(spec,value.input,address=>dependencies.get(address));
     check(word!==undefined,'Значення поза допустимим діапазоном або кроком');
+    check(spec.group!==6 || dependencies.get(plcEnableAddress)===0,'Неповний план: потрібна перевірка вимкненого ПЛК.');
+    await verifyWords(value.guards,async address=>{
+      check(stillPermitted(),'Дозвіл із браузера знято або сеанс перервано');
+      return (await transport.read(address,1))[0];
+    });
     const [actual] = await transport.read(spec.address,1);
     if (actual!==value.expected) {
       parameterValues.set(spec.address,{word:actual});
       refreshParameterRows();
       throw new RtuError('interlock','Параметр '+spec.id+' вже змінився. Звір поточне значення та повтори дію.');
     }
+    check(word===value.word,'Значення відрізняється від підтвердженого плану.');
     const [startAgain,,,permissionAgain] = await transport.read(1037,4);
     const [modeAgain] = await transport.read(2006,1);
     if (!permissionAgain) throw new RtuError('rs-denied','ПЧ вимкнув дозвіл RS (PCH.040)');
     const [controlAgain,,,overridesAgain] = await transport.read(2000,4);
-    check(startAgain===0 && Number.isInteger(modeAgain) && !(modeAgain&1) &&
+    const [runningAgain] = await transport.read(1061,1);
+    check(runningAgain===0 && startAgain===0 && Number.isInteger(modeAgain) && !(modeAgain&1) &&
       Number.isInteger(controlAgain) && !(controlAgain&0x8000) && Number.isInteger(overridesAgain) && !(overridesAgain&0x8000),
       'Стан привода змінився. Зупини ПЧ, зніми команду пуску та поверни фізичні DI.');
     await write(spec.address,word);
@@ -1434,17 +1281,53 @@ async function executeDriveCommand(transport,{kind,value},stillPermitted,onWrite
   await write(2000,controlWord|0x8000);
   return 'Команду «Пуск» підтверджено читанням. Перевір стан «Робота».';
 }
+function showPlanOutcome(command,results,failure) {
+  const label = {confirmed:'Підтверджено',rejected:'Відхилено',pending:'Не виконано',unknown:'Результат невідомий'};
+  const list = $('parameterOutcome');
+  list.replaceChildren(...results.map(({address,status},i)=>{
+    const item = document.createElement('li');
+    const step = command.value[i];
+    item.textContent = parameterCatalog.get(address).id+' · '+step.expected+' → '+step.word+' · '+label[status];
+    return item;
+  }));
+  $('parameterOutcomePanel').hidden = false;
+  const count = results.filter(row=>row.status==='confirmed').length;
+  parameterFeedback('Підтверджено '+count+' із '+results.length+'. '+(failure?.message || 'План виконано.'),failure ? 'bad' : 'good');
+}
+async function handleParameterPlan(current,transport,command) {
+  const permitted = () => session===current && $('arm').checked && !parameterBatchCancelled;
+  try {
+    const {results,failure} = await executeParameterPlan(command.value,{
+      permitted,
+      read:async address=>(await transport.read(address,1))[0],
+      verifyTarget:command.restore ? ()=>verifyRestoreTarget(transport,command.restore) : undefined,
+      execute:(value,onSend)=>executeDriveCommand(transport,{kind:'parameter',value},permitted,onSend),
+      onProgress:i=>parameterFeedback('Крок '+(i+1)+' із '+command.value.length+' · '+parameterCatalog.get(command.value[i].address).id)
+    });
+    if (session && session!==current) return;
+    if (failure?.code==='rs-denied' || failure?.writeRejected || results.some(row=>row.status==='unknown')) $('arm').checked = false;
+    for (const row of results) if (row.status==='unknown' || row.status==='rejected') parameterValues.delete(row.address);
+    if (failure?.code==='io' && session===current) await stopSession(failure.message);
+    if (session && session!==current) return;
+    showPlanOutcome(command,results,failure);
+    refreshParameterRows();
+  } finally {
+    if (session===current) {
+      commandBusy = false;
+      parameterBatchActive = parameterBatchCancelled = false;
+      updateControls();
+    }
+  }
+}
 async function handleCommand(current,transport) {
   const command = queuedCommand;
   queuedCommand = null;
   let writeAttempted = false;
-  let activeParameter = command.kind==='parameter' ? command.value : null;
-  let confirmed = 0;
-  const batch = command.kind==='parameterBatch';
-  const feedback = activeParameter || batch ? parameterFeedback : commandFeedback;
+  if (command.kind==='parameterPlan') return handleParameterPlan(current,transport,command);
+  const feedback = commandFeedback;
   try {
-    const stillPermitted = () => session===current && (command.kind==='stop' || $('arm').checked) && (!batch || !parameterBatchCancelled);
-    if (!stillPermitted() && !batch) return;
+    const stillPermitted = () => session===current && (command.kind==='stop' || $('arm').checked);
+    if (!stillPermitted()) return;
     let result;
     if (current.mode==='demo') {
       const sim = demonstration;
@@ -1462,20 +1345,6 @@ async function handleCommand(current,transport) {
       if (command.kind==='restore') sim.inputs = 0;
       result = command.kind==='stop' && sim.block ? 'Демо: команду пуску знято, RS-блокування активне.' :
         command.kind==='unblock' ? 'Демо: RS-блокування знято.' : 'Команду виконано в деморежимі.';
-    } else if (batch) {
-      if (command.restore && stillPermitted()) await verifyRestoreTarget(transport,command.restore);
-      for (const entry of command.value) {
-        if (!stillPermitted()) break;
-        activeParameter = entry;
-        writeAttempted = false;
-        parameterFeedback('Підтверджено '+confirmed+' із '+command.value.length+' · запис '+parameterCatalog.get(entry.address).id+'…');
-        await executeDriveCommand(transport,{kind:'parameter',value:entry},stillPermitted,()=>{ writeAttempted = true; });
-        confirmed++;
-        writeAttempted = false;
-        if (session!==current) return;
-      }
-      result = confirmed===command.value.length ? 'Записано й підтверджено '+confirmed+' із '+command.value.length+'.' :
-        'Запис зупинено. Підтверджено '+confirmed+' із '+command.value.length+'. Решта змін очікують запису.';
     } else result = await executeDriveCommand(transport,command,stillPermitted,()=>{ writeAttempted = true; });
     if (session===current) {
       feedback(result,'good');
@@ -1485,22 +1354,14 @@ async function handleCommand(current,transport) {
     if (session!==current) return;
     const refused = error.code==='interlock' || error.code==='rs-denied';
     if (error.code==='rs-denied' || (!refused && writeAttempted)) $('arm').checked = false;
-    if (activeParameter && writeAttempted) {
-      parameterValues.delete(activeParameter.address);
-      refreshParameterRows();
-    }
     const message = refused ? error.message : writeAttempted ?
       'Дозвіл команд скинуто: запис не підтверджено. '+error.message+'. Звір стан ПЧ перед повторенням.' :
       'Запис не виконувався: перевірка стану ПЧ не вдалася. '+error.message;
-    const progress = batch ? 'Підтверджено '+confirmed+' із '+command.value.length+'. '+(activeParameter ? 'Параметр '+parameterCatalog.get(activeParameter.address).id+' · ' : '') : '';
     if (error.code==='io') await stopSession(error.message);
-    if (batch && parameterBatchCancelled && refused) {
-      feedback('Запис зупинено. Підтверджено '+confirmed+' із '+command.value.length+'.');
-    } else feedback(progress+message,'bad');
+    feedback(message,'bad');
   } finally {
     if (session===current) {
       commandBusy = false;
-      if (batch) parameterBatchActive = parameterBatchCancelled = false;
       updateControls();
     }
   }
@@ -1610,24 +1471,6 @@ const parameterPanelUnits = ['', 'В', 'А', 'Гц', 'об/хв', '%', 'Ом', '
   'Н·м', 'кВт·год', 'мГн', 'с', 'год', 'мс', 'мОм', 'м/с', 'шт.', 'імп.', 'гПа', 'бар',
   'м', 'мм', 'м/хв', 'Вб', 'МВт·год', 'квар', 'хв'];
 
-// Upper-case PLC ports take a literal; lower-case ports take a PCH source (Appendix B).
-const plcFunctions = [
-  ['Копіювання','a'], ['Сума','abc'], ['Множення / ділення','abc'], ['Інверсія суми','ab'],
-  ['Модуль суми','ab'], ['Сума / різниця','abc'], ['Обмеження сигналами','abc'],
-  ['Обмеження параметрами','aBC'], ['Зміщення','aB'], ['Перемикач 2 → 1','abc'],
-  ['Пороговий перемикач','aBc'], ['Порівняння з добутком','abC'], ['Порівняння зі зміщенням','abC'],
-  ['Вікно порівняння','abC'], ['Гістерезис','abC'], ['Масштабування 0–1000','aBC'],
-  ['Нормування до 0–1000','aBC'], ['Вибірка / зберігання','ab'], ['АБО (OR)','abc'], ['І (AND)','abc'],
-  ['Виключне АБО (XOR)','ab'], ['АБО-НІ (NOR)','abc'], ['І-НІ (NAND)','abc'], ['НІ (NOT)','a'],
-  ['RS-тригер','ab'], ['D-тригер','abc'], ['Лічильник вгору/вниз','abc'], ['Лічильник вниз','abc'],
-  ['Лічильник за модулем','abc'], ['Дільник частоти','abC'], ['Лічильник угору','abc'],
-  ['Бінарний декодер','abc'], ['Одновібратор з параметрами','aBC'], ['Одновібратор з PCH','abc'],
-  ['Генератор','aBC'], ['Затриманий імпульс','aBC'], ['Затримка вимкнення','abC'],
-  ['Затримка увімкнення','abC'], ['Аналоговий фільтр','abC'], ['Швидкодіючий лічильник','aBc'],
-  ['Секвенсор',''], ['Мультиплексор MUX1',''], ['Мультиплексор MUX2',''], ['Формувач кривої X → Y',''],
-  null, ['Читання параметра','AB'], ['Читання Modbus','AB'], ['Запис Modbus','ABc'],
-  ['Читання CAN','AB'], ['Запис CAN','ABc']
-];
 const plcFunctionNames = plcFunctions.map(entry=>entry?.[0]);
 
 function addParameter(id,name,format,displayFormat) {
@@ -1853,7 +1696,7 @@ function registerParameters() {
     ['2.2','Джерело завдання A',reference],['2.3','Джерело завдання B',reference],
     ['2.4','Джерело пуску A',start],['2.5','Джерело пуску B',start],
     ['2.8','Режим пуску з дискретних входів',integer(0,4)],
-    ['2.11','Частота завдання, що відповідає 0 %',decimal(-550,550,'Гц')],
+    ['2.11','Частота завдання, що відповідає 0 %',minimumReferenceFrequency],
     ['2.12','Частота завдання, що відповідає 100 %',decimal(0,550,'Гц')],
     ['2.13','Мінімальний модуль частоти завдання',decimal(0,550,'Гц')],
     ...Array.from({length:7},(_,i)=>['2.'+(33+i),'Постійна частота '+(i+1),decimal(-550,550,'Гц')]),
@@ -1881,19 +1724,10 @@ function registerParameters() {
   ]) addParameter(id,name,format,displayFormat);
   for (let block=1;block<=48;block++) {
     const base = (block-1)*4+1;
-    addParameter('6.'+base,'Функція блоку '+block,integer(0,39));
+    addParameter('6.'+base,'Функція блоку '+block,integer(0,lastWritablePlcFunction));
     ['A','B','C'].forEach((port,i)=>addParameter('6.'+(base+i+1),'Вхід '+port+' блоку '+block,integer(0,511,'PCH')));
   }
   registerParameterDisplay();
-}
-function encodeParameter(spec,input) {
-  if (!spec?.format || !/^[+-]?\d+(?:[.,]\d+)?$/.test(input)) return undefined;
-  const {min,max,options,divisor} = spec.format;
-  const value = Number(input.replace(',','.'));
-  if (options ? !Object.hasOwn(options,value) : value<min || value>max) return undefined;
-  const raw = Math.round(value*divisor);
-  if (Math.abs(raw-value*divisor)>1e-7 || raw< -32768 || raw>65535) return undefined;
-  return raw&0xffff;
 }
 function parameterPchText(word,label) {
   const source = catalog[word];
@@ -1907,7 +1741,7 @@ function parameterText(spec,word,readWord=address=>parameterValues.get(address)?
   const form = spec?.displayFormat || spec?.format;
   if (form?.options) return form.options[word] ? word+' · '+form.options[word] : word+' · нерозпізнаний код';
   const quantity = (value,unit='')=>numberText(value)+(unit ? ' '+unit : '');
-  if (form?.divisor) return quantity((form.min<0 ? signed(word) : word)/form.divisor,form.unit);
+  if (form?.divisor) return quantity(physicalWord(form,word),form.unit);
   switch (form?.kind) {
     case 'pch': return parameterPchText(word,spec.format?.options?.[word]);
     case 'group0': {
@@ -1937,12 +1771,10 @@ function parameterText(spec,word,readWord=address=>parameterValues.get(address)?
       return word+' · потрібен режим керування 1.20';
     }
     case 'plcInput': {
-      const port = (spec.index-1)%4;
-      const layout = plcFunctions[readWord(spec.address-port)]?.[1];
-      const letter = 'ABC'[port-1];
-      if (layout===undefined) return word+' · потрібна функція блоку';
-      if (layout.includes(letter.toLowerCase())) return parameterPchText(word);
-      if (layout.includes(letter)) return word+' · значення входу '+letter;
+      const port = plcPortContext(spec,readWord);
+      if (port.role==='unknown') return word+' · '+port.reason;
+      if (port.role==='pch') return parameterPchText(word);
+      if (port.role==='literal') return word+' · числова константа '+port.letter;
       return word+' · вхід не використовується';
     }
   }
@@ -1987,10 +1819,17 @@ function updateParameterControls() {
   $('cancelParameterBatch').hidden = !parameterBatchActive;
   $('cancelParameterBatch').disabled = parameterBatchCancelled;
   $('parameterDraftCount').textContent = parameterDrafts.size ? 'Змінено: '+parameterDrafts.size : '';
-  for (const [address,{input,button}] of parameterRowNodes) {
+  for (const [address,{spec,input,button,note}] of parameterRowNodes) {
     if (!input) continue;
     const enabled = writable && parameterValues.get(address)?.word!==undefined;
-    input.disabled = button.disabled = !enabled;
+    const draftPort = plcPortContext(spec,draftFunctionWord);
+    const currentPort = plcPortContext(spec,cachedParameterWord);
+    input.disabled = !enabled || Boolean(draftPort?.reason && !parameterDrafts.has(address));
+    button.disabled = !enabled || Boolean(currentPort?.reason) || (spec.group===6 && cachedParameterWord(plcEnableAddress)!==0);
+    if (note) {
+      const reason = draftPort?.reason || (currentPort?.reason && !draftPort?.reason ? 'Зміна доступна в пакеті з новою функцією.' : '');
+      note.textContent = reason || (cachedParameterWord(plcEnableAddress)!==0 ? 'Для групи 6 потрібен вимкнений ПЛК або явне вимкнення 5.144 у пакеті.' : '');
+    }
   }
 }
 function refreshParameterRows() {
@@ -2012,7 +1851,7 @@ function renderParameters(section) {
     const value = row.insertCell();
     const edit = row.insertCell();
     const actions = row.insertCell();
-    let input,button;
+    let input,button,note;
     if (spec.format) {
       const {options,min,max,unit,divisor} = spec.format;
       input = document.createElement(options ? 'select' : 'input');
@@ -2028,12 +1867,16 @@ function renderParameters(section) {
       input.value = parameterDrafts.get(spec.address) ?? '';
       input.addEventListener('input',()=>{
         const draft = input.value.trim();
-        const word = encodeParameter(spec,draft);
+        const word = encodeParameter(spec,draft,draftFunctionWord);
         if (draft && (word===undefined || word!==parameterValues.get(spec.address)?.word)) parameterDrafts.set(spec.address,draft);
         else parameterDrafts.delete(spec.address);
         updateParameterControls();
       });
       edit.append(input);
+      if (spec.group===6) {
+        note = document.createElement('small');
+        edit.append(note);
+      }
       button = document.createElement('button');
       button.type = 'button';
       button.textContent = 'Записати';
@@ -2041,7 +1884,7 @@ function renderParameters(section) {
       button.addEventListener('click',()=>queueParameterWrite(spec,input));
       actions.append(button);
     } else edit.textContent = 'Лише читання';
-    parameterRowNodes.set(spec.address,{spec,input,button,value});
+    parameterRowNodes.set(spec.address,{spec,input,button,value,note});
   }
   const pages = Math.max(1,Math.ceil(selectedParameterGroup(group).length/parameterPageSize));
   pageLabel.textContent = (page+1)+' із '+pages;
@@ -2049,37 +1892,39 @@ function renderParameters(section) {
   next.disabled = page+1>=pages;
   refreshParameterRows();
 }
-function parameterChange(address,input) {
-  const spec = parameterCatalog.get(address);
-  const word = encodeParameter(spec,input);
-  const expected = parameterValues.get(address)?.word;
-  if (expected===undefined) throw new Error('Спочатку зчитай параметр '+spec.id+'.');
-  if (word===undefined) throw new Error('Параметр '+spec.id+': перевір діапазон і крок.');
-  return word===expected ? null : {address,input,expected,word};
+function cachedParameterWord(address) {
+  return parameterValues.get(address)?.word;
+}
+function draftFunctionWord(address) {
+  return parameterDrafts.has(address) ? encodeParameter(parameterCatalog.get(address),parameterDrafts.get(address)) : cachedParameterWord(address);
+}
+function planDrafts(drafts) {
+  const requests = [...drafts].map(([address,input])=>({address,input,expected:cachedParameterWord(address)}));
+  return planParameterWrites(parameterCatalog,requests,cachedParameterWord);
 }
 function queueParameterWrite(spec,input) {
   if (!canWriteParameters()) return;
   try {
-    const change = parameterChange(spec.address,input.value.trim());
-    if (!change) return parameterFeedback('Параметр '+spec.id+' вже має це значення.');
-    confirmParameterWrites([change],false);
+    const changes = planDrafts([[spec.address,input.value.trim()]]);
+    if (!changes.length) return parameterFeedback('Параметр '+spec.id+' вже має це значення.');
+    confirmParameterWrites(changes,false);
   } catch (error) { parameterFeedback(error.message,'bad'); }
 }
 function writeAllParameters() {
   if (!canWriteParameters()) return;
   try {
-    const changes = [...parameterDrafts]
-      .sort(([a],[b])=>a-b)
-      .map(([address,input])=>parameterChange(address,input))
-      .filter(Boolean);
+    const changes = planDrafts(parameterDrafts);
     if (!changes.length) return parameterFeedback('Немає змінених значень для запису.');
     confirmParameterWrites(changes,true);
   } catch (error) { parameterFeedback(error.message,'bad'); }
 }
 function confirmParameterWrites(changes,batch,summary='',restore=null) {
+  const before = restore ? address=>restore.words.get(address) : cachedParameterWord;
+  const target = new Map(changes.map(entry=>[entry.address,entry.word]));
+  const after = address=>target.has(address) ? target.get(address) : before(address);
   const review = changes.map(({address,expected,word})=>{
     const spec = parameterCatalog.get(address);
-    return spec.id+' · '+spec.name+': '+parameterText(spec,expected)+' → '+parameterText(spec,word);
+    return spec.id+' · '+spec.name+': '+parameterText(spec,expected,before)+' → '+parameterText(spec,word,after);
   });
   if (batch) {
     reviewedParameterChanges = changes;
@@ -2107,13 +1952,16 @@ function beginParameterWrites(changes,batch,restore=null) {
   clearParameterMapComparison();
   parameterBatchActive = batch;
   parameterBatchCancelled = false;
-  queuedCommand = batch ? {kind:'parameterBatch',value:changes,restore} : {kind:'parameter',value:changes[0]};
+  queuedCommand = {kind:'parameterPlan',value:changes,restore,batch};
   commandBusy = true;
   parameterFeedback('Перевірка стану перед записом…');
   updateControls();
   wakePoll?.();
 }
 function resetParameterValues() {
+  if ($('parameterBatchDialog').open) $('parameterBatchDialog').close();
+  reviewedParameterChanges = [];
+  reviewedParameterRestore = null;
   clearParameterMapComparison();
   $('parameterMapVariant').value = '';
   parameterReadGeneration++;
@@ -2135,10 +1983,19 @@ function queueParameterRead(refresh=[]) {
   parameterReadQueue = [];
   if (!$('driveParameters').open) return;
   if (session?.mode!=='real') return parameterFeedback('Для зчитування параметрів підключи ПЧ через RS‑485.');
-  for (const address of refresh) parameterValues.delete(address);
-  const wanted = [...parameterGroupNodes.values()].filter(section=>section.details.open)
-    .flatMap(section=>visibleParameters(section).map(spec=>spec.address))
-    .filter(address=>!parameterValues.has(address));
+  for (const address of refresh) {
+    parameterValues.delete(address);
+    const base = plcFunctionAddress(parameterCatalog.get(address));
+    if (base!==undefined) {
+      parameterValues.delete(base);
+      parameterValues.delete(plcEnableAddress);
+    }
+  }
+  const visible = [...parameterGroupNodes.values()].filter(section=>section.details.open)
+    .flatMap(visibleParameters);
+  const wanted = visible.flatMap(spec=>spec.group===6
+    ? [plcEnableAddress,plcFunctionAddress(spec),spec.address] : [spec.address])
+    .filter(address=>address!==undefined && !parameterValues.has(address));
   const exact = pendingParameterAddress;
   parameterReadQueue = [
     ...(exact===undefined ? [] : [{first:exact,count:1}]),
@@ -2291,7 +2148,9 @@ function initParameterPanel() {
     $('parameterBatchDialog').close();
     beginParameterWrites(changes,true,restore);
   });
-  $('parameterBatchDialog').addEventListener('close',()=>{ reviewedParameterChanges = []; reviewedParameterRestore = null; });
+  $('parameterBatchDialog').addEventListener('close',()=>{
+    if (!$('parameterBatchDialog').open) { reviewedParameterChanges = []; reviewedParameterRestore = null; }
+  });
   $('cancelParameterBatch').addEventListener('click',()=>{
     parameterBatchCancelled = true;
     updateParameterControls();
@@ -2366,13 +2225,8 @@ function parseParameterMap(json) {
     parameters
   };
 }
-function mapRestoreInput(address,word) {
-  const spec = parameterCatalog.get(address);
-  const format = spec?.format;
-  if (!format) return undefined;
-  const value = (format.min<0 ? signed(word) : word)/format.divisor;
-  const input = String(value);
-  return encodeParameter(spec,input)===word ? input : undefined;
+function mapRestoreInput(address,word,readWord) {
+  return restoreInput(parameterCatalog.get(address),word,readWord);
 }
 function mapReadBlocks(addresses) {
   const result = [];
@@ -2403,8 +2257,9 @@ function updateParameterMapControls() {
   $('parameterMapVariant').disabled = active || commandBusy;
   if (parameterMap!==describedParameterMap) {
     describedParameterMap = parameterMap;
-    const writable = parameterMap.parameters.filter(({address,word})=>mapRestoreInput(address,word)!==undefined).length;
-    $('parameterMapInfo').textContent = 'У карті: '+parameterMap.parameters.length+' · доступні для запису: '+writable+
+    const words = parameterWordIndex(parameterMap);
+    const writable = parameterMap.parameters.filter(({address,word})=>mapRestoreInput(address,word,id=>words.get(id))!==undefined).length;
+    $('parameterMapInfo').textContent = 'У карті: '+parameterMap.parameters.length+' · мають підтверджений формат запису: '+writable+
       ' · ПЗ (слово 0.51): '+(parameterMap.firmware ?? '—')+' · виконання: '+(parameterMap.variant ? parameterMap.variant+' В' : 'не вказано')+(parameterMap.complete ? '' : ' · неповне зчитування');
   }
 }
@@ -2414,9 +2269,17 @@ function startParameterMapRead(compare=false) {
   const entries = compare ? parameterMap.parameters :
     Array.from({length:1530},(_,i)=>({address:41001+Math.floor(i/255)*1000+i%255})).filter(({address})=>mapAddressAllowed(address));
   if (!entries.length) return parameterMapFeedback('У карті немає підтримуваних параметрів для відновлення.','bad');
+  const entryAddresses = new Set(entries.map(item=>item.address));
+  const dependencies = new Set();
+  if (compare) for (const {address} of entries) {
+    const base = plcFunctionAddress(parameterCatalog.get(address));
+    if (base!==undefined) {
+      for (const id of [base,plcEnableAddress]) if (!entryAddresses.has(id)) dependencies.add(id);
+    }
+  }
   parameterMapJob = {
     compare,source:compare ? parameterMap : null,entries,firmware:null,words:new Map(),done:0,unavailable:0,unread:0,
-    blocks:[{first:firmwareAddress,count:1},...mapReadBlocks(entries.map(item=>item.address))],
+    blocks:[{first:firmwareAddress,count:1},...[...dependencies].map(first=>({first,count:1,context:true})),...mapReadBlocks([...entryAddresses])],
     slave:Number($('address').value),variant:Number($('parameterMapVariant').value) || null,createdAt:new Date().toISOString()
   };
   parameterMapFeedback(compare ? 'Порівняння карти з ПЧ…' : 'Зчитування карти з ПЧ…');
@@ -2425,14 +2288,15 @@ function startParameterMapRead(compare=false) {
 }
 async function readParameterMapStep(current,transport) {
   const job = parameterMapJob;
-  const {first,count} = job.blocks.shift();
+  const {first,count,context} = job.blocks.shift();
   const firmware = first===firmwareAddress;
   try {
     const words = await transport.read(first,count);
     if (session!==current || job!==parameterMapJob) return;
-    if (firmware) {
+    if (context) {
+      if (registerWord(words[0])) job.words.set(first,words[0]);
+    } else if (firmware) {
       job.firmware = registerWord(words[0]) ? words[0] : null;
-
     } else {
       for (let i=0;i<count;i++) {
         if (registerWord(words[i])) job.words.set(first+i,words[i]);
@@ -2449,7 +2313,7 @@ async function readParameterMapStep(current,transport) {
     if (!firmware && error.exceptionCode===2 && count>1) {
       const half = Math.floor(count/2);
       job.blocks.unshift({first,count:half},{first:first+half,count:count-half});
-    } else if (!firmware) {
+    } else if (!firmware && !context) {
       if (error.exceptionCode===2) job.unavailable+=count;
       else job.unread+=count;
       job.done+=count;
@@ -2494,7 +2358,7 @@ function clearParameterMapComparison() {
   $('parameterMapDiffList').replaceChildren();
 }
 function finishParameterMapComparison(job) {
-  const changes = [], differences = [];
+  const requests = [], differences = [], matchingPlcWords = [];
   const currentVariant = job.variant;
   const sourceVariant = job.source.variant;
   const reasons = [];
@@ -2505,19 +2369,30 @@ function finishParameterMapComparison(job) {
   if (!firmwareMatches) reasons.push('Версія ПЗ відрізняється або не визначена');
   if (sourceVariant && currentVariant && sourceVariant!==currentVariant) reasons.push('Виконання ПЧ за напругою відрізняється');
   if (!sourceVariant || !currentVariant) warnings.push('Виконання ПЧ не вказане в карті або для підключеного пристрою');
+  const enabling = savedWords.get(plcEnableAddress)===1 && job.words.get(plcEnableAddress)!==1;
   let unchanged = 0;
   for (const {address,word} of job.entries) {
     const expected = job.words.get(address);
-    const input = mapRestoreInput(address,word);
+    const input = mapRestoreInput(address,word,id=>savedWords.get(id));
     const spec = parameterCatalog.get(address);
     const label = spec ? spec.id+' · '+spec.name : Math.floor((address-40000)/1000)+'.'+address%1000;
     if (motorNameplate.has(address) && expected!==undefined) checkedRatings.push({address,word:expected});
-    if (expected===word) { unchanged++; continue; }
+    const port = plcPortContext(spec,id=>savedWords.get(id));
+    if (expected===word) {
+      unchanged++;
+      if (spec?.group===6 && port?.role!=='unused') matchingPlcWords.push([address,word]);
+      continue;
+    }
+    const base = plcFunctionAddress(spec);
+    const changingFunction = port && savedWords.has(base) && savedWords.get(base)!==job.words.get(base);
+    if (base!==undefined && input===undefined && port?.role!=='unused' && (enabling || changingFunction)) {
+      reasons.push(label+' · '+(port?.reason || 'Формат запису не підтверджено.')+' Конфігурацію неможливо відновити перед активацією.');
+    }
     if (expected===undefined) continue;
-    if (input!==undefined) changes.push({address,word,expected,input});
+    if (input!==undefined) requests.push({address,expected,input});
     const currentValue = parameterText(spec,expected,id=>job.words.get(id));
     const savedValue = parameterText(spec,word,id=>savedWords.get(id));
-    differences.push(label+' · '+currentValue+' → '+savedValue+(input===undefined ? ' · лише перегляд' : ''));
+    differences.push(label+' · '+currentValue+' → '+savedValue+(input===undefined ? ' · лише перегляд: '+(port?.reason || 'немає підтримуваного формату запису') : ''));
   }
   for (const [address,name] of motorNameplate) {
     const saved = job.entries.find(item=>item.address===address)?.word;
@@ -2528,12 +2403,23 @@ function finishParameterMapComparison(job) {
       warnings.push(name+' двигуна відрізняється (карта '+parameterText(spec,saved)+' / ПЧ '+parameterText(spec,current)+')');
     }
   }
-  if (job.entries.some(({address,word})=>!job.words.has(address) && mapRestoreInput(address,word)!==undefined)) {
+  if (job.entries.some(({address,word})=>!job.words.has(address) && mapRestoreInput(address,word,id=>savedWords.get(id))!==undefined)) {
     reasons.push('Є доступні для запису параметри без поточного значення');
   }
+  let changes = [];
+  try {
+    changes = planParameterWrites(parameterCatalog,requests,id=>job.words.get(id),matchingPlcWords);
+    // Карта з непідтримуваним номером функції не повинна програмувати порти іншої функції.
+    for (const step of changes) {
+      const base = plcFunctionAddress(parameterCatalog.get(step.address));
+      if (base!==undefined && step.address!==base && !step.guards.some(([id,fn])=>id===base && fn===savedWords.get(base))) {
+        throw new Error('Цільова функція блока не відповідає карті для регістра '+step.address+'.');
+      }
+    }
+  } catch (error) { reasons.push(error.message); }
   const detail = 'Відмінностей '+differences.length+' · для запису '+changes.length+' · однакових '+unchanged+
     ' · без поточного значення '+(job.unavailable+job.unread)+'.';
-  const compare = {changes,reasons,warnings,detail,session,firmware:job.firmware,checkedRatings};
+  const compare = {changes,reasons,warnings,detail,session,words:job.words,firmware:job.firmware,checkedRatings};
   parameterMapComparison = compare;
   const list = $('parameterMapDiffList');
   list.replaceChildren();
@@ -2550,7 +2436,7 @@ function finishParameterMapComparison(job) {
 function reviewParameterMapRestore() {
   const compare = parameterMapComparison;
   if (!compare?.changes.length || compare.reasons.length || compare.session!==session || !canWriteParameters()) return;
-  const changes = [...compare.changes].sort((a,b)=>(a.address===45144)-(b.address===45144) || a.address-b.address);
+  const changes = compare.changes;
   const reminder = 'Звір шильдики ПЧ та двигуна перед підтвердженням запису.';
   confirmParameterWrites(changes,true,[compare.detail,...compare.warnings,reminder].join(' '),compare);
 }
@@ -2581,7 +2467,7 @@ function parameterMapCsv(map) {
     const group = Math.floor((address-40000)/1000);
     const spec = parameterCatalog.get(address);
     rows.push([group+' · '+parameterGroupTitles[group],group+'.'+address%1000,address,spec?.name || '',
-      parameterText(spec,word,id=>words.get(id)),word,mapRestoreInput(address,word)===undefined ? 'Лише резервна копія' : 'Підтримується']);
+      parameterText(spec,word,id=>words.get(id)),word,mapRestoreInput(address,word,id=>words.get(id))===undefined ? 'Лише резервна копія' : 'Підтримується']);
   }
   return rows.map(row=>row.map(escape).join(';')).join('\r\n')+'\r\n';
 }

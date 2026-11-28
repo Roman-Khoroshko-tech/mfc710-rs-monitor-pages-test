@@ -152,6 +152,7 @@
     </form>
     <p class="hint">Редагування доступне після зупинки ПЧ, зняття команди пуску й увімкнення «Дозволити команди з браузера». Параметри без підтвердженого формату запису доступні для читання.</p>
     <p id="parameterStatus" class="feedback" role="status"></p>
+    <details id="parameterOutcomePanel" hidden><summary>Результат останнього плану запису</summary><ol id="parameterOutcome"></ol></details>
     <p id="parameterScanStatus" class="feedback" role="status"></p>
     <div class="row parameter-tools">
       <button id="stopParameterScan" type="button" hidden>Зупинити перевірку групи</button>
@@ -231,7 +232,7 @@
   <p>Кнопка «Завантажити CSV» зберігає виміри з трендів. «Відкрити CSV» показує збережений графік. Після натискання «Пауза» та під час перегляду CSV колесо миші змінює масштаб часу. Перетягування графіка або повзунок переміщує вікно за часом. Поле «Вікно» задає тривалість видимого відрізка. Під час паузи виміри продовжують записуватися.</p>
   <h3>Джерела</h3>
   <p><a href="https://twerd.pl/wp-content/uploads/2025/02/dtr-mfc710-op11-en.pdf" target="_blank" rel="noopener">Інструкція TWERD MFC710 з панеллю OP‑11, редакція 8.1 (PDF, англійською)</a>. Розділ 13 – зв’язок RS, додаток A – точки PCH, додаток B – функції ПЛК, додаток C – параметри ПЧ.</p>
-  <p>Версія програми 0.1.0-beta.2</p>
+  <p>Версія програми 0.1.0-beta.3</p>
   <form method="dialog"><button>Закрити</button></form>
 </dialog>
 <dialog id="trendFileDialog" aria-labelledby="trendFileTitle">
@@ -261,6 +262,8 @@
   <form id="scaleForm" method="dialog"><button value="cancel">Скасувати</button> <button id="applyScale" type="button" class="primary">Застосувати</button></form>
 </dialog>
 <script>
+<!-- INLINE_RTU -->
+<!-- INLINE_PARAMETERS -->
 <!-- INLINE_JS -->
 </script>
 </body>
