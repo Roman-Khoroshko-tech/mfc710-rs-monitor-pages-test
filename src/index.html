@@ -106,15 +106,16 @@
         <button id="startDrive" class="primary" type="button" disabled><span aria-hidden="true">▶</span> Пуск</button>
         <button id="stopDrive" class="danger" type="button" disabled><span aria-hidden="true">■</span> Стоп</button>
       </div>
-      <p id="stopContext" class="hint" hidden></p>
+      <p id="stopContext" class="hint"></p>
       <div id="commandContext" class="muted command-note"></div>
+      <button type="button" hidden id="dismissCommandResult">Закрити повідомлення</button>
       <p id="commandResult" class="feedback" role="status"></p>
       <section aria-labelledby="stateTitle">
         <h3 id="stateTitle">Стан перетворювача частоти</h3>
         <div id="flags" class="row" aria-label="Стани ПЧ"></div>
         <p id="controlSources" class="hint"></p>
         <p id="liveDirection" class="hint"></p>
-        <p id="modeWord" class="hint" hidden></p>
+        <p id="modeWord" class="hint"></p>
         <div class="event-list">
           <div id="faultRow" class="event-row" data-kind="fault">
             <div><strong><span aria-hidden="true">⨯</span> Аварія</strong><output id="faultDescription">Немає даних</output></div>
@@ -137,7 +138,7 @@
           <button id="setBlock" class="danger" type="button" disabled>Заблокувати</button>
           <button id="clearBlock" type="button" disabled>Зняти RS-блокування</button>
         </div>
-        <p id="unblockContext" class="hint" hidden></p>
+        <p id="unblockContext" class="hint"></p>
         <p id="pidContext" class="hint"></p>
         <button id="demoFault" type="button" hidden>Імітувати аварію</button>
       </details>
@@ -184,7 +185,8 @@
         <button id="saveWordMap" type="button" disabled>Скачати звіт Word</button>
         <button id="saveReadableMap" type="button" disabled>Скачати CSV для Excel</button>
         <button id="compareParameterMap" type="button" disabled>Порівняти з ПЧ</button>
-        <button id="restoreParameterMap" type="button" disabled>Записати відмінності</button>
+        <label>Режим перенесення <select id="restoreMode"><option value="selective">Вибіркове перенесення</option><option value="full">Відновлення сумісної резервної копії</option></select></label>
+        <button id="restoreParameterMap" type="button" disabled>Переглянути план запису</button>
         <button id="savePartialMap" type="button" hidden>Скачати часткову карту JSON</button>
       </div>
       <div class="row parameter-tools">
@@ -195,9 +197,40 @@
       <p id="parameterMapInfo" class="hint"></p>
       <p id="parameterCompatibility" class="hint"></p>
       <details id="parameterMapDifferences" hidden><summary>Відмінності параметрів</summary><ul id="parameterMapDiffList"></ul></details>
+      <div id="restoreSelection" class="parameter-tools"></div>
       <p id="parameterMapStatus" class="feedback" role="status"></p>
     </details>
     <div id="parameterGroups" class="parameter-groups"></div>
+  </details>
+  <details id="offlineTools" class="panel drive-parameters">
+    <summary>Офлайн-карти MFC710</summary>
+    <details class="parameter-group" id="offlineEditor"><summary>Редактор робочої копії</summary>
+      <div class="row parameter-tools"><button id="offlineNew" type="button">Нова порожня карта</button>
+        <label>Відкрити вихідну карту JSON <input id="offlineFile" type="file" accept=".json"></label></div>
+      <p id="offlineSource" class="hint"></p>
+      <div class="row"><label>Виконання за шильдиком <select id="offlineVariant"><option value="">Невідоме</option><option>400</option><option>500</option><option>690</option></select> В</label>
+        <label>ПЗ, сире слово 0.51 <input id="offlineFirmware" type="number" min="0" max="65535" step="1" placeholder="Невідоме"></label></div>
+      <div class="row parameter-tools"><label>Група <select id="offlineGroup"></select></label>
+        <label>Номер або назва <input id="offlineQuery" type="search"></label>
+        <label>Параметр <select id="offlineParam"></select></label></div>
+      <div class="row"><label>Нове значення <input id="offlineValue" type="text" inputmode="decimal"><select id="offlineChoice" hidden></select></label>
+        <button id="offlineApply" type="button">Додати або змінити</button></div>
+      <p id="offlineRules" class="hint"></p><p id="offlineFeedback" class="feedback" role="status"></p>
+      <div class="row"><label><input id="offlineChanged" type="checkbox"> Лише зміни</label>
+        <button type="button" id="offlineReset">Скасувати всі зміни значень</button></div>
+      <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Початкове</th><th>Робоче</th><th>Стан</th><th>Дія</th></tr></thead><tbody id="offlineRows"></tbody></table></div>
+      <div class="row parameter-tools"><button id="offlineJson" type="button">Зберегти копію JSON</button><button id="offlineCsv" type="button">Експорт CSV</button><button id="offlineDocx" type="button">Звіт Word</button></div>
+    </details>
+    <details class="parameter-group"><summary>Порівняння двох файлів</summary>
+      <div class="row"><label>Карта A <input id="compareFileA" type="file" accept=".json"></label>
+        <label>Карта B <input id="compareFileB" type="file" accept=".json"></label><button type="button" id="compareSwap">Поміняти A та B</button></div>
+      <p id="compareSources" class="hint"></p>
+      <div class="row"><label>Група <select id="compareGroup"></select></label><label>Номер або назва <input id="compareQuery" type="search"></label>
+        <label>Результат <select id="compareStatus"><option value="">Усі результати</option><option value="changes">Усе крім підтверджених збігів</option></select></label>
+        <button id="compareCsv" type="button">Експорт вибірки CSV</button></div>
+      <p id="compareSummary" role="status"></p>
+      <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Одиниця</th><th>A</th><th>B</th><th>Збіг слів</th><th>Результат</th></tr></thead><tbody id="compareRows"></tbody></table></div>
+    </details>
   </details>
   <details id="forcePanel" class="panel commands" style="margin-top:14px">
     <summary>Примусове керування RS</summary>
@@ -243,7 +276,7 @@
   <p>Кнопка «Завантажити CSV» зберігає виміри з трендів. «Відкрити CSV / діагностику» показує збережений графік. У діагностичному JSON доступні час отримання кожного блока та причини пропусків. Після натискання «Пауза» та під час перегляду CSV колесо миші змінює масштаб часу. Перетягування графіка або повзунок переміщує вікно за часом. Поле «Вікно» задає тривалість видимого відрізка. Під час паузи виміри продовжують записуватися.</p>
   <h3>Джерела</h3>
   <p><a href="https://twerd.pl/wp-content/uploads/2025/02/dtr-mfc710-op11-en.pdf" target="_blank" rel="noopener">Інструкція TWERD MFC710 з панеллю OP‑11, редакція 8.1 (PDF, англійською)</a>. Розділ 13 – зв’язок RS, додаток A – точки PCH, додаток B – функції ПЛК, додаток C – параметри ПЧ.</p>
-  <p>Версія програми 0.1.0-beta.4</p>
+  <p>Версія програми 0.1.0-beta.7</p>
   <form method="dialog"><button>Закрити</button></form>
 </dialog>
 <dialog id="trendFileDialog" aria-labelledby="trendFileTitle">
@@ -276,7 +309,10 @@
 <!-- INLINE_MEASUREMENTS -->
 <!-- INLINE_RTU -->
 <!-- INLINE_PARAMETERS -->
+<!-- INLINE_CATALOG -->
+<!-- INLINE_MAPS -->
 <!-- INLINE_JS -->
+<!-- INLINE_OFFLINE -->
 </script>
 </body>
 </html>

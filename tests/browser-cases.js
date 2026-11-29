@@ -234,6 +234,129 @@
       equal(await once('timeout'),[]);
     } finally { waitForPoll=wait; source=null; }
   });
+  await test('9600 · службовий тайм-аут AO не забирає весь тренд',async()=>{
+    const current=newSession('real');
+    let unresolved;
+    const drive=fakeDrive([[40005,5]],(first,count)=>{
+      if(first===40043){unresolved=count;throw new RtuError('timeout','AO');}
+      if(count===unresolved){unresolved=undefined;throw new RtuError('ambiguous','FC03');}
+    });
+    try {
+      await pollOnce(current,drive);
+      const [row]=diagnosticExport().cycles;
+      equal(row.blocks.find(b=>b.first===40043).result,'timeout');
+      equal(row.samples.map(s=>s.csvValue),[0,0,0,.5]);
+      await pollOnce(current,drive);
+      equal(history[1].blocks.some(b=>b.first===40043 && b.tx!==undefined),false);
+      equal(history[1].values.size>0,true);
+      const fast=pollPlan([{address:40043}]);
+      equal(fast.some(b=>40043>=b.first && 40043<b.first+b.count),true);
+      equal(drive.writes,[]);
+    } finally {await stopSession();}
+  });
+  await test('Фоновий FC03 використовує локальний Worker і закриває його разом із портом',async()=>{
+    const NativeWorker=window.Worker;
+    const hidden=Object.getOwnPropertyDescriptor(document,'hidden');
+    let opened=0,closed=0,rx;
+    const port={
+      readable:new ReadableStream({start(controller){rx=controller;}}),
+      writable:new WritableStream({write(frame){
+        const bytes=[12,3,2,0,frame[3]],sum=crc16(bytes);
+        rx.enqueue(Uint8Array.from([...bytes,sum&255,sum>>8]));
+      }}),
+      close:async()=>{}
+    };
+    window.Worker=class extends NativeWorker {
+      constructor(...args){super(...args);opened++;}
+      terminate(){closed++;super.terminate();}
+    };
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    const rtu=new SerialRtu(port,12,9600,()=>{});
+    try {
+      equal(await rtu.read(1,1),[1]);
+      equal(await rtu.read(2,1),[2]);
+      equal(opened,1);
+      let cancelledFired=false;
+      const cancel=rtu.scheduleTimer(()=>{cancelledFired=true;},1);
+      cancel();
+      await new Promise(resolve=>rtu.scheduleTimer(resolve,10));
+      equal(cancelledFired,false);
+    } finally {
+      await rtu.close();
+      window.Worker=NativeWorker;
+      if(hidden) Object.defineProperty(document,'hidden',hidden);else delete document.hidden;
+    }
+    equal(closed,1);
+  });
+  await test('Сусідній вибраний PCH не змінює блок читання дозволу керування',()=>{
+    const plan=pollPlan([{address:1041}]);
+    equal(plan.find(b=>b.first===1037),{first:1037,count:4});
+    equal(plan.some(b=>b.first===1041 && b.count===1),true);
+  });
+  await test('Відкритий порт без відповіді показує результат початкового FC03',async()=>{
+    const current=newSession('real');
+    const calls=[];
+    try {
+      await pollOnce(current,{read:async(first,count)=>{
+        calls.push([first,count]);throw new RtuError('timeout','Тайм-аут відповіді');
+      }});
+      equal(calls,[[2006,1]]);
+      equal(session===current,true);
+      equal(diagnosticExport().serial.minSilenceMs,8);
+      for (const part of ['FC03','2006','12','9600','timeout']) equal($('detail').textContent.includes(part),true);
+    } finally {await stopSession();}
+  });
+  await test('Дозвіл оператора переживає старіння, команди чекають свіжих даних',async()=>{
+    const drive=fakeDrive([[2004,0x3001],[1040,65535]]);
+    const current=armDrive(drive);
+    try {
+      latest.get(1040).mono-=5000;
+      ageReadings();
+      equal($('arm').checked,true);
+      equal($('startDrive').disabled,true);
+      equal(canWriteParameters(),false);
+      requestCommand('frequency',0.5);
+      equal(queuedCommand,null);
+      await pollOnce(current,drive);
+      equal($('arm').checked,true);
+      equal($('startDrive').disabled,false);
+      drive.words.set(1040,0);
+      await pollOnce(current,drive);
+      equal($('arm').checked,false);
+      drive.words.set(1040,65535);
+      await pollOnce(current,drive);
+      equal($('arm').checked,false);
+      equal(drive.writes,[]);
+      $('arm').checked=true;
+    } finally {await stopSession();}
+    equal($('arm').checked,false);
+  });
+  await test('Натискання під час прострочення між оновленнями екрана не ставить команду в чергу',async()=>{
+    const drive=fakeDrive([[2004,0x3001],[41020,0],[1189,500]]);
+    armDrive(drive);
+    try {
+      equal($('setFrequency').disabled,false);
+      latest.get(1040).mono-=5000;
+      requestCommand('frequency',0.5);
+      equal(queuedCommand,null);
+      equal($('setFrequency').disabled,true);
+      equal(drive.writes,[]);
+    } finally {await stopSession();}
+  });
+  await test('Панель зберігає положення графіка й стану ПЧ під час пропуску',async()=>{
+    const drive=fakeDrive([[2004,0x3001]]);
+    const current=armDrive(drive);
+    const positions=()=>['chartTitle','charts','stateTitle','faultRow','driveParameters'].map(id=>Math.round($(id).getBoundingClientRect().top));
+    try {
+      await pollOnce(current,drive);
+      const before=positions();
+      for(const reading of latest.values()) reading.mono-=30000;
+      ageReadings();
+      equal(positions(),before);
+      await pollOnce(current,drive);
+      equal(positions(),before);
+    } finally {await stopSession();}
+  });
   await test('Каталог 668 параметрів і контроль інших знакових форматів',()=>{
     equal(range(0,6).map(group=>selectedParameterGroup(group).length),[61,84,81,71,74,105,192]);
     equal(catalog.length,512);
@@ -299,7 +422,7 @@
     equal(data.signals.find(s=>s.address===1188).csvUnit,'Гц');
     const dt=new DataTransfer();dt.items.add(new File([csv],'history.csv',{type:'text/csv'}));
     $('trendFileInput').files=dt.files; $('trendFileInput').dispatchEvent(new Event('change'));
-    while ($('openTrendFile').disabled) await delay(5);
+    while ($('openTrendFile').disabled) await new Promise(resolve=>setTimeout(resolve,5));
     equal($('trendFileDialog').open,true);
     equal(trendFile.points.length,4);
     $('trendFileDialog').close();
@@ -404,6 +527,204 @@
     await handleCommand(current,drive);
     equal(drive.writes,[]);
     equal($('parameterOutcome').firstChild.textContent.includes('Відхилено'),true);
+  });
+  await test('BUG-001 · причина відхилення 55 Гц залишається після опитування',async()=>{
+    await stopSession();
+    const current=newSession('demo'),signals=[...selected.values()];
+    record(Date.now(),demoWords(0,signals),signals);
+    $('arm').checked=true;
+    updateControls();
+    const field=$('frequency');
+    field.value='55';
+    equal(Number(field.max),50);
+    equal(field.validity.rangeOverflow,true);
+    $('setFrequency').click();
+    const reason=$('commandResult').textContent;
+    if (!reason.includes('50') || !reason.includes('Гц')) throw Error('Немає постійної причини відмови: '+field.validationMessage);
+    for(let i=1;i<=5;i++) record(Date.now()+100*i,demoWords(i/10,signals),signals);
+    equal($('commandResult').textContent,reason);
+    equal(queuedCommand,null);
+    $('dismissCommandResult').click();equal($('commandResult').textContent,'');
+    await stopSession();
+  });
+  await test('Профіль · невідомий регістр і масштаби не переходять на інший ПЧ',()=>{
+    newSession('real');
+    $('parameterNumber').value='1.254';
+    $('parameterLookup').requestSubmit();
+    settings.set(40004,{factor:3,signed:true});
+    newSession('real');
+    equal(selectedParameterGroup(1).some(s=>s.address===41254),false);
+    equal(settings.has(40004),false);
+  });
+  await test('R1 · невідоме виконання блокує вибірковий запис',async()=>{
+    const drive=fakeDrive([[42011,0]]);
+    const current=armDrive(drive);
+    const map=v1([{address:42011,word:10}]);
+    map.variant=null;
+    const result=await compareDrive(current,drive,map);
+    equal(result.reasons.length>0,true);
+    reviewParameterMapRestore();
+    equal($('parameterBatchDialog').open,false);
+    equal(drive.writes,[]);
+  });
+  async function openTestMap(id,map,name){
+    const input=$(id),transfer=new DataTransfer();
+    transfer.items.add(new File([JSON.stringify(map)],name,{type:'application/json'}));
+    input.files=transfer.files;
+    await input.onchange();
+  }
+  await test('Офлайн-редактор і порівняння файлів у браузері не звертаються до транспорту',async()=>{
+    await stopSession();
+    const original=v1([{address:41254,word:65535},{address:42011,word:0}]);
+    const before=JSON.stringify(original),calls=[];
+    source={read:()=>calls.push('FC03'),writeVerified:()=>calls.push('FC06')};
+    try{
+      $('offlineNew').click();
+      equal($('offlineRows').rows.length,0);
+      await openTestMap('offlineFile',original,'Карта A.json');
+      $('offlineParam').value='42011';$('offlineParam').onchange();
+      $('offlineValue').value='-12,2';$('offlineApply').click();
+      $('offlineChanged').checked=true;$('offlineChanged').onchange();
+      equal($('offlineRows').rows.length,1);
+      equal($('offlineRows').textContent.includes('Змінено офлайн'),true);
+      const saveJson=downloadParameterMap;
+      let saved;
+      try{downloadParameterMap=(format,map)=>{equal(format,'json');saved=map;};$('offlineJson').click();}
+      finally{downloadParameterMap=saveJson;}
+      equal(saved.parameters.find(e=>e.address===42011).word,65414);
+      equal(saved.parameters.find(e=>e.address===41254).word,65535);
+      equal(JSON.stringify(original),before);
+      await openTestMap('offlineFile',saved,'Робоча копія.json');
+      $('offlineReset').click();equal($('offlineRows').textContent.includes('Змінено офлайн'),false);
+      await openTestMap('compareFileA',original,'Карта A.json');
+      await openTestMap('compareFileB',saved,'Робоча копія.json');
+      $('compareStatus').value='different';$('compareStatus').onchange();
+      equal($('compareRows').rows.length,1);
+      const cells=$('compareRows').rows[0].cells;
+      equal(cells[2].textContent,'Гц');equal(cells[3].textContent.includes('WORD 0'),true);
+      $('compareSwap').click();equal($('compareRows').rows[0].cells[3].textContent.includes('WORD 65414'),true);
+      equal($('compareCsv').disabled,false);equal(calls,[]);equal(queuedCommand,null);equal($('arm').checked,false);
+    }finally{source=null;}
+  });
+  await test('JSON v2, CSV і Word зберігають стани, сирий нуль і початкове слово',async()=>{
+    const copy=offlineCopy(v1([{address:42011,word:1}]));
+    changeOffline(copy,parameterCatalog.get(42011),'0');
+    const map=exportOffline(copy);
+    map.readStates=[{address:42012,status:'error'},{address:42013,status:'unavailable'},{address:42014,status:'unread'}];
+    const csv=parameterMapCsv(map),xml=await parameterMapDocx(map).text();
+    for(const term of ['Помилка читання','Недоступний (02)','Не читався','Змінено офлайн','Офлайн-карта']){
+      equal(csv.includes(term),true);equal(xml.includes(term),true);
+    }
+    equal(mapReportRows(map).map(r=>[r.word ?? null,r.original ?? null]),[[0,1],[null,null],[null,null],[null,null]]);
+  });
+  await test('R1 · підмножина містить лише вибрані регістри, пропущена функція блоку забороняє порт',async()=>{
+    const drive=fakeDrive([[42011,0],[42012,0],[45144,0],[46001,0],[46003,0]]),current=armDrive(drive);
+    const map=v1([{address:42011,word:10},{address:42012,word:20},{address:46001,word:1},{address:46003,word:2}]);
+    await compareDrive(current,drive,map);
+    const boxes=[...$('restoreSelection').querySelectorAll('input')];
+    boxes.forEach(b=>b.checked=b.value==='46003');
+    reviewParameterMapRestore();equal($('parameterBatchDialog').open,false);
+    boxes.forEach(b=>b.checked=b.value==='42011');
+    reviewParameterMapRestore();equal($('parameterBatchDialog').open,true);
+    $('confirmParameterBatch').click();await handleCommand(current,drive);
+    equal(drive.writes,[[42011,10]]);
+  });
+  await test('R1 · підготовлена карта не проходить повне відновлення',async()=>{
+    const drive=fakeDrive([[42011,0]]),current=armDrive(drive);
+    $('restoreMode').value='full';
+    try{
+      const copy=offlineCopy(v1([{address:42011,word:20}]));
+      const cmp=await compareDrive(current,drive,exportOffline(copy));
+      equal(cmp.full,true);equal(cmp.reasons.length>0,true);
+      reviewParameterMapRestore();equal($('parameterBatchDialog').open,false);equal(drive.writes,[]);
+    }finally{$('restoreMode').value='selective';}
+  });
+  await test('R2 · Стоп під час FC06 чекає зворотного читання, решта пакета не передається',async()=>{
+    const drive=fakeDrive([[2004,0x1000],[42011,0],[42012,0]]);
+    const current=armDrive(drive);
+    const steps=planParameterWrites(parameterCatalog,[{address:42011,input:'1',expected:0},{address:42012,input:'2',expected:0}],id=>drive.words.get(id));
+    const trace=[];
+    drive.writeVerified=async(address,word,beforeSend)=>{
+      beforeSend();trace.push('tx '+address);drive.writes.push([address,word]);drive.words.set(address,word);
+      if(address===42011){
+        equal($('stopDrive').disabled,false);$('stopDrive').click();
+        equal(queuedCommand,null);equal(stopRequested,true);
+      }
+      equal((await drive.read(address,1))[0],word);trace.push('rx '+address);
+    };
+    beginParameterWrites(steps,true);
+    await handleCommand(current,drive);
+    equal(queuedCommand.kind,'stop');
+    await handleCommand(current,drive);
+    equal(trace,['tx 42011','rx 42011','tx 2000','rx 2000']);
+    equal($('parameterOutcome').lastChild.textContent.includes('Не виконано'),true);
+  });
+  await test('R2 · основний цикл вставляє опитування між підтвердженими записами',async()=>{
+    const drive=fakeDrive([[42011,0],[42012,0]]);
+    let occupied=false,ended=false;
+    const cycles=[];
+    drive.close=async()=>{};
+    source=drive;
+    const current=armDrive(drive),originalRead=drive.read.bind(drive);
+    drive.read=async(...args)=>{
+      if(occupied) throw Error('Накладання транзакцій');
+      if(ended || current.diagnostics.cycle>5) throw new RtuError('io','Завершення тесту');
+      occupied=true;
+      try{return await originalRead(...args);}finally{occupied=false;}
+    };
+    drive.writeVerified=async(address,word,beforeSend)=>{
+      if(occupied) throw Error('Накладання FC06');
+      occupied=true;
+      try{
+        beforeSend();drive.words.set(address,word);drive.writes.push([address,word]);
+        equal((await originalRead(address,1))[0],word);
+        cycles.push(current.diagnostics.cycle);
+      }finally{occupied=false;}
+      current.nextMonitor=0;
+      if(address===42012) ended=true;
+    };
+    const steps=planParameterWrites(parameterCatalog,[{address:42011,input:'1',expected:0},{address:42012,input:'2',expected:0}],id=>drive.words.get(id));
+    beginParameterWrites(steps,true);await run(current);
+    equal(drive.writes,[[42011,10],[42012,20]]);equal(cycles[1]>cycles[0],true);
+    equal(session,null);
+  });
+  await test('R1 · повна копія потребує однакового вузла, набору адрес і всіх п’яти слів двигуна',()=>{
+    const values=[[41001,1],[41002,2],[41003,3],[41004,4],[41005,5],[42011,20]];
+    const drive=fakeDrive(values),current=armDrive(drive);
+    const map=v1(values.map(([address,word])=>({address,word})));
+    Object.assign(map,{complete:true,unread:0,unavailable:1529-values.length,slave:1});
+    const words=new Map(values);words.set(42011,0);
+    const job={full:true,source:map,words,entries:map.parameters,variant:400,firmware:1263,slave:1,unread:0,unavailable:map.unavailable};
+    finishParameterMapComparison(job);
+    equal(parameterMapComparison.reasons,[]);
+    for(const patch of [{slave:2},{firmware:1262},{variant:690},{words:new Map([...words,[41003,7]])},{unread:1}]){
+      finishParameterMapComparison({...job,...patch});
+      equal(parameterMapComparison.reasons.length>0,true);
+      reviewParameterMapRestore();equal($('parameterBatchDialog').open,false);
+    }
+    equal(drive.writes,[]);equal(current===session,true);
+  });
+  await test('Захоплення v2 · недоступний, помилка та перерване читання мають різні адресні стани',async()=>{
+    const drive=fakeDrive(),current=armDrive(drive);
+    parameterMapJob={compare:false,source:null,entries:[42011,42012,42013,42014].map(address=>({address})),
+      firmware:1263,words:new Map(),done:0,states:new Map(),unavailable:0,unread:0,variant:400,slave:1,
+      createdAt:new Date().toISOString(),blocks:[42011,42012,42013,42014].map(first=>({first,count:1}))};
+    drive.read=async(address)=>{
+      if(address===42012) throw Object.assign(Error('02'),{exceptionCode:2});
+      if(address===42013) throw new RtuError('timeout','Тайм-аут');
+      return [0];
+    };
+    for(let i=0;i<3;i++) await readParameterMapStep(current,drive);
+    finishParameterMapJob(parameterMapJob,true);
+    const copy=parseParameterMap(JSON.stringify(partialParameterMap));
+    equal(copy.parameters,[{address:42011,word:0}]);equal(copy.unread,2);equal(copy.unavailable,1);
+    equal(copy.readStates.map(r=>r.status),['unavailable','error','unread']);equal(copy.complete,false);
+  });
+  await test('1.67 · звіт бере версію ПЗ з карти незалежно від відкритого сеансу',()=>{
+    const m=v1([{address:41067,word:3200}]);
+    equal(mapReportRows(m)[0].value.includes('безперервне'),true);
+    m.firmware=1262;equal(mapReportRows(m)[0].value.includes('безперервне'),false);
+    m.firmware=null;equal(mapReportRows(m)[0].value.includes('залежить від ПЗ'),true);
   });
   const output=document.createElement('pre');
   output.id='test-result';

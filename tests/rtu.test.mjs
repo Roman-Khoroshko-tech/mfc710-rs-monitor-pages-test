@@ -58,6 +58,27 @@ test('Потік збирає фрагменти після локального
   assert.deepEqual(await first,[7]);
   assert.equal(sent.length,1);
 });
+test('9600 · після читання стану MFC710 наступний FC03 отримує щонайменше 8 мс паузи',async t=>{
+  let mono=1000,lastResponse;
+  const gaps=[];
+  t.mock.method(performance,'now',()=>mono);
+  const {port}=mockPort((frame,emit)=>{
+    const address=frame[2]*256+frame[3],count=frame[4]*256+frame[5];
+    if (lastResponse!==undefined) gaps.push(mono-lastResponse);
+    if (address===40004 && mono-lastResponse<8) return;
+    lastResponse=mono;
+    emit(response([12,3,count*2,...Array(count*2).fill(0)]));
+  });
+  const transport=new SerialRtu(port,12,9600,()=>{});
+  t.after(()=>transport.close());
+  transport.scheduleTimer=(callback,ms)=>{
+    const id=setImmediate(()=>{mono+=ms;callback();});
+    return ()=>clearImmediate(id);
+  };
+  await transport.read(2000,7);
+  assert.deepEqual(await transport.read(40004,2),[0,0]);
+  assert.deepEqual(gaps,[8]);
+});
 test('Тайм-аут і поганий CRC мають окремі результати',async t=>{
   const {transport}=open(t,(frame,emit)=>{
     if (frame[3]===1) emit([1,3,2,0,7,0,0]);

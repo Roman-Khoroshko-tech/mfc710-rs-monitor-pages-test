@@ -42,4 +42,22 @@ canvas.trend-navigable:active{cursor:grabbing}
 #trendFileError:empty{margin:0}
 #trendFileError:not(:empty){color:var(--red)}
 
+#stopContext,#unblockContext,#commandContext{min-block-size:3em}
+.io-list .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.25em,1fr))}
+#analogInputs,#analogOutputs{grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr))}
+.signal-reading{text-align:right}
+.signal-reading output,.signal-reading small{display:block}
+.signal-reading small{font-size:11px;line-height:1.2;visibility:hidden}
+.signal-reading output[data-stale=true]+small{visibility:visible}
+.poll-panel output{min-inline-size:17em}
+@media(max-width:570px){.health{display:grid;gap:2px}.last{margin:0}}
+
 #diagnosticsPanel{margin-top:8px}#diagnosticsPanel summary{cursor:pointer}#diagnosticsPanel .row label{display:flex;align-items:center;gap:6px}#diagnosticsPanel input{width:auto}#diagnosticLog{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:12px}
+#diagnosticLog:not(:empty){block-size:9em;line-height:1.5;overflow:auto}
+
+.map-scroll { overflow: auto; max-height: 26rem; margin: .6rem 0; }
+.map-scroll table { width: 100%; border-collapse: collapse; }
+.map-scroll th, .map-scroll td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--line); }
+#offlineParam { max-width: min(34rem,87vw); }
+#offlineTools input[type="file"] { width: 21rem; max-width: 100%; }
+#restoreSelection label { display: block; }

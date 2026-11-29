@@ -1,373 +1,7 @@
 'use strict';
-const documentedNames = /* CATALOG_START */ {
-  "0": "Sw.Off (Вимкни)",
-  "1": "In.C1 (Вх.C1)",
-  "2": "In.C2 (Вх.C2)",
-  "3": "In.C3 (Вх.C3)",
-  "4": "In.C4 (Вх.C4)",
-  "5": "In.C5 (Вх.C5)",
-  "6": "In.C6 (Вх.C6)",
-  "7": "Sw.On (Ввімкни)",
-  "8": "F1",
-  "9": "F2",
-  "10": "F3",
-  "20": "Err.A0 (Аварія Вх.А0)",
-  "21": "Err.A1 (Аварія Вх.А1)",
-  "22": "Err.A2 (Аварія Вх.А2)",
-  "30": "Dig. Inp. St",
-  "31": "Keyboard S.",
-  "32": "RS St.",
-  "33": "Dig.Inp. Dir",
-  "34": "Keyb. Dir",
-  "35": "Dir. (Знак задатчика) Знак задатчика. (L = задатчик позитивний, H = задатчик негативний)",
-  "36": "f.Stop",
-  "37": "Start",
-  "38": "Dir.",
-  "39": "A/B Ct",
-  "40": "Ena.RS",
-  "41": "OpPerm",
-  "42": "Fconst",
-  "59": "Pump 6",
-  "60": "Disabled (Неактив.)",
-  "61": "RUN (РОБОТА)",
-  "62": "READY (ГОТОВИЙ)",
-  "63": "FAILURE (АВАРІЯ)",
-  "64": "NO FAILURE",
-  "65": "WARNING",
-  "66": "WARN+FAIL.",
-  "67": "Стан сушіння",
-  "68": "Freq. thrs.1 (Поріг 1)",
-  "69": "Freq. thrs.1 (Поріг 2)",
-  "70": "Freq. ref. (Задана f)",
-  "71": "Temp. thrs.",
-  "72": "Wrn.An.In",
-  "73": "Block",
-  "74": "I limit",
-  "75": "Brake",
-  "76": "Pump 1 (НАСОС 1)",
-  "77": "Pump 2 (НАСОС 2)",
-  "78": "Pump 3 (НАСОС 3)",
-  "79": "Pump 4 (НАСОС 4)",
-  "80": "Pump 5 (НАСОС 5)",
-  "81": "Relay1 (Реле 1)",
-  "82": "Relay2 (Реле 2)",
-  "83": "Relay3 (Реле 3)",
-  "84": "Relay4 (Реле 4)",
-  "90": "c.50ms (Таймер 50 мс)",
-  "91": "clk.1s (Таймер 1 с)",
-  "92": "c.1min(Таймер 1хв)",
-  "93": "clk.1h (Таймер 1год)",
-  "125": "RSTout",
-  "126": "NO (НУЛЬ)",
-  "127": "YES (НЕ НУЛЬ)",
-  "133": "Keyb. ref. (Задатчик",
-  "134": "In.A0 (Вхід A0)",
-  "135": "In.A1 (Вхід A1)",
-  "136": "In.A2 (Вхід A2)",
-  "137": "OutPID",
-  "138": "MotPot (Зад. Мотопот.) Задатчик мотопотенціометра. Роздільна здатність 0.1 %, діапазон 0...1000 = 0.0...100.0 %",
-  "139": "RS ref. (Задатчик RS)",
-  "140": "MP-AUX",
-  "141": "MP-PID (Мотопот. ПІД) Задатчик мотопотенціометра для ПІД-регулятора",
-  "142": "RS PID (Задатчик ПІД Значення задатчика ПІД-регулятора, що передається зв'язком RS. Дозвіл 0.1 %.",
-  "143": "Keyb.P",
-  "144": "Reference A0",
-  "145": "Reference A1",
-  "146": "Reference A2",
-  "147": "100.0%",
-  "148": "Reference RC",
-  "149": "|rpm|",
-  "150": "rpm",
-  "151": "f output",
-  "152": "Current",
-  "153": "|Torque|",
-  "154": "Torque",
-  "155": "Power",
-  "156": "U.Motor",
-  "157": "PIDerr",
-  "158": "RefPID",
-  "159": "T.Ths. (Температура",
-  "160": "In.PID (Вхід ПІД)",
-  "161": "R.Pump",
-  "162": "n.proc",
-  "163": "RefTrq",
-  "164": "Ref.A",
-  "165": "Ref.B",
-  "166": "O. ref",
-  "167": "Ref.",
-  "168": "fConst1 (f пост.1)",
-  "169": "fConst2 (f пост.2)",
-  "170": "fConst3 (f пост.3)",
-  "171": "fConst4 (f пост.4)",
-  "172": "fConst5 (f пост.5)",
-  "173": "fConst6 (f пост.6)",
-  "174": "fConst7 (f пост.7)",
-  "175": "Last.f",
-  "176": "f% ABS",
-  "177": "En.CNT",
-  "178": "UR1 (ЗС1)",
-  "179": "UR2 (ЗС2)",
-  "180": "UR3 (ЗС3)",
-  "181": "UR4 (ЗС4)",
-  "182": "fA% fn (fзA_відсоток)",
-  "183": "fB% fn (fзB_відсоток)",
-  "184": "fZ% fn (fз_ відсоток)",
-  "185": "f.Ramp",
-  "186": "fZ%(1) / fз% (1)",
-  "187": "fZ%(2) / Fз% (2)",
-  "188": "fZ.Min",
-  "189": "FZ.Max",
-  "190": "RTCmin",
-  "191": "RTCdoy",
-  "192": "RTCdom",
-  "193": "pump",
-  "194": "motor (двиг.)",
-  "195": "Час до кінця сушіння",
-  "198": "r.n% (у.n%)",
-  "199": "|r.n%| (|у.n%|)",
-  "206": "f.code (код ав.)",
-  "207": "w.code (код попер.)",
-  "218": "d wind (d нам.)",
-  "222": "f InC3 (f Вх.C3)",
-  "223": "f InC4 (f Вх.C4)",
-  "224": "f InC5 (f Вх.C5)",
-  "225": "f InC6 (f Вх.C6)",
-  "228": "outPIn (reg n)",
-  "229": "T ref (ref.m.)",
-  "238": "ENCpos",
-  "239": "ENCref",
-  "240": "ENCdif",
-  "256": "Вихід ПЛК · BL. 1",
-  "257": "Вихід ПЛК · BL. 2",
-  "304": "Секвенсор · Seq. 1",
-  "305": "Секвенсор · Seq. 2",
-  "312": "Seq.N (СЕКВЕНСОР",
-  "313": "Mux 1",
-  "314": "Mux 2",
-  "315": "CSU (Вихід БФК)",
-  "320": "Постійна величина · CO. 1",
-  "321": "Постійна величина · CO. 2",
-  "258": "Вихід ПЛК · BL. 3",
-  "259": "Вихід ПЛК · BL. 4",
-  "260": "Вихід ПЛК · BL. 5",
-  "261": "Вихід ПЛК · BL. 6",
-  "262": "Вихід ПЛК · BL. 7",
-  "263": "Вихід ПЛК · BL. 8",
-  "264": "Вихід ПЛК · BL. 9",
-  "265": "Вихід ПЛК · BL. 10",
-  "266": "Вихід ПЛК · BL. 11",
-  "267": "Вихід ПЛК · BL. 12",
-  "268": "Вихід ПЛК · BL. 13",
-  "269": "Вихід ПЛК · BL. 14",
-  "270": "Вихід ПЛК · BL. 15",
-  "271": "Вихід ПЛК · BL. 16",
-  "272": "Вихід ПЛК · BL. 17",
-  "273": "Вихід ПЛК · BL. 18",
-  "274": "Вихід ПЛК · BL. 19",
-  "275": "Вихід ПЛК · BL. 20",
-  "276": "Вихід ПЛК · BL. 21",
-  "277": "Вихід ПЛК · BL. 22",
-  "278": "Вихід ПЛК · BL. 23",
-  "279": "Вихід ПЛК · BL. 24",
-  "280": "Вихід ПЛК · BL. 25",
-  "281": "Вихід ПЛК · BL. 26",
-  "282": "Вихід ПЛК · BL. 27",
-  "283": "Вихід ПЛК · BL. 28",
-  "284": "Вихід ПЛК · BL. 29",
-  "285": "Вихід ПЛК · BL. 30",
-  "286": "Вихід ПЛК · BL. 31",
-  "287": "Вихід ПЛК · BL. 32",
-  "288": "Вихід ПЛК · BL. 33",
-  "289": "Вихід ПЛК · BL. 34",
-  "290": "Вихід ПЛК · BL. 35",
-  "291": "Вихід ПЛК · BL. 36",
-  "292": "Вихід ПЛК · BL. 37",
-  "293": "Вихід ПЛК · BL. 38",
-  "294": "Вихід ПЛК · BL. 39",
-  "295": "Вихід ПЛК · BL. 40",
-  "296": "Вихід ПЛК · BL. 41",
-  "297": "Вихід ПЛК · BL. 42",
-  "298": "Вихід ПЛК · BL. 43",
-  "299": "Вихід ПЛК · BL. 44",
-  "300": "Вихід ПЛК · BL. 45",
-  "301": "Вихід ПЛК · BL. 46",
-  "302": "Вихід ПЛК · BL. 47",
-  "303": "Вихід ПЛК · BL. 48",
-  "306": "Секвенсор · Seq. 3",
-  "307": "Секвенсор · Seq. 4",
-  "308": "Секвенсор · Seq. 5",
-  "309": "Секвенсор · Seq. 6",
-  "310": "Секвенсор · Seq. 7",
-  "311": "Секвенсор · Seq. 8",
-  "322": "Постійна величина · CO. 3",
-  "323": "Постійна величина · CO. 4",
-  "324": "Постійна величина · CO. 5",
-  "325": "Постійна величина · CO. 6",
-  "326": "Постійна величина · CO. 7",
-  "327": "Постійна величина · CO. 8",
-  "328": "Постійна величина · CO. 9",
-  "329": "Постійна величина · CO. 10",
-  "330": "Постійна величина · CO. 11",
-  "331": "Постійна величина · CO. 12",
-  "332": "Постійна величина · CO. 13",
-  "333": "Постійна величина · CO. 14",
-  "334": "Постійна величина · CO. 15",
-  "335": "Постійна величина · CO. 16",
-  "336": "Постійна величина · CO. 17",
-  "337": "Постійна величина · CO. 18",
-  "338": "Постійна величина · CO. 19",
-  "339": "Постійна величина · CO. 20",
-  "340": "Постійна величина · CO. 21",
-  "341": "Постійна величина · CO. 22",
-  "342": "Постійна величина · CO. 23",
-  "343": "Постійна величина · CO. 24",
-  "384": "Канал RS · PCH RS 1",
-  "385": "Канал RS · PCH RS 2",
-  "386": "Канал RS · PCH RS 3",
-  "387": "Канал RS · PCH RS 4",
-  "388": "Канал RS · PCH RS 5",
-  "389": "Канал RS · PCH RS 6",
-  "390": "Канал RS · PCH RS 7",
-  "391": "Канал RS · PCH RS 8",
-  "392": "Канал RS · PCH RS 9",
-  "393": "Канал RS · PCH RS 10",
-  "394": "Канал RS · PCH RS 11",
-  "395": "Канал RS · PCH RS 12",
-  "396": "Канал RS · PCH RS 13",
-  "397": "Канал RS · PCH RS 14",
-  "398": "Канал RS · PCH RS 15",
-  "399": "Канал RS · PCH RS 16",
-  "400": "Канал RS · PCH RS 17",
-  "401": "Канал RS · PCH RS 18",
-  "402": "Канал RS · PCH RS 19",
-  "403": "Канал RS · PCH RS 20",
-  "404": "Канал RS · PCH RS 21",
-  "405": "Канал RS · PCH RS 22",
-  "406": "Канал RS · PCH RS 23",
-  "407": "Канал RS · PCH RS 24",
-  "408": "Канал RS · PCH RS 25",
-  "409": "Канал RS · PCH RS 26",
-  "410": "Канал RS · PCH RS 27",
-  "411": "Канал RS · PCH RS 28",
-  "412": "Канал RS · PCH RS 29",
-  "413": "Канал RS · PCH RS 30",
-  "414": "Канал RS · PCH RS 31",
-  "415": "Канал RS · PCH RS 32",
-  "416": "Канал RS · PCH RS 33",
-  "417": "Канал RS · PCH RS 34",
-  "418": "Канал RS · PCH RS 35",
-  "419": "Канал RS · PCH RS 36",
-  "420": "Канал RS · PCH RS 37",
-  "421": "Канал RS · PCH RS 38",
-  "422": "Канал RS · PCH RS 39",
-  "423": "Канал RS · PCH RS 40",
-  "424": "Канал RS · PCH RS 41",
-  "425": "Канал RS · PCH RS 42",
-  "426": "Канал RS · PCH RS 43",
-  "427": "Канал RS · PCH RS 44",
-  "428": "Канал RS · PCH RS 45",
-  "429": "Канал RS · PCH RS 46",
-  "430": "Канал RS · PCH RS 47",
-  "431": "Канал RS · PCH RS 48",
-  "432": "Канал RS · PCH RS 49",
-  "433": "Канал RS · PCH RS 50",
-  "434": "Канал RS · PCH RS 51",
-  "435": "Канал RS · PCH RS 52",
-  "436": "Канал RS · PCH RS 53",
-  "437": "Канал RS · PCH RS 54",
-  "438": "Канал RS · PCH RS 55",
-  "439": "Канал RS · PCH RS 56",
-  "440": "Канал RS · PCH RS 57",
-  "441": "Канал RS · PCH RS 58",
-  "442": "Канал RS · PCH RS 59",
-  "443": "Канал RS · PCH RS 60",
-  "444": "Канал RS · PCH RS 61",
-  "445": "Канал RS · PCH RS 62",
-  "446": "Канал RS · PCH RS 63",
-  "447": "Канал RS · PCH RS 64",
-  "448": "Розширення · PCH EXT 1",
-  "449": "Розширення · PCH EXT 2",
-  "450": "Розширення · PCH EXT 3",
-  "451": "Розширення · PCH EXT 4",
-  "452": "Розширення · PCH EXT 5",
-  "453": "Розширення · PCH EXT 6",
-  "454": "Розширення · PCH EXT 7",
-  "455": "Розширення · PCH EXT 8",
-  "456": "Розширення · PCH EXT 9",
-  "457": "Розширення · PCH EXT 10",
-  "458": "Розширення · PCH EXT 11",
-  "459": "Розширення · PCH EXT 12",
-  "460": "Розширення · PCH EXT 13",
-  "461": "Розширення · PCH EXT 14",
-  "462": "Розширення · PCH EXT 15",
-  "463": "Розширення · PCH EXT 16",
-  "464": "Розширення · PCH EXT 17",
-  "465": "Розширення · PCH EXT 18",
-  "466": "Розширення · PCH EXT 19",
-  "467": "Розширення · PCH EXT 20",
-  "468": "Розширення · PCH EXT 21",
-  "469": "Розширення · PCH EXT 22",
-  "470": "Розширення · PCH EXT 23",
-  "471": "Розширення · PCH EXT 24",
-  "472": "Розширення · PCH EXT 25",
-  "473": "Розширення · PCH EXT 26",
-  "474": "Розширення · PCH EXT 27",
-  "475": "Розширення · PCH EXT 28",
-  "476": "Розширення · PCH EXT 29",
-  "477": "Розширення · PCH EXT 30",
-  "478": "Розширення · PCH EXT 31",
-  "479": "Розширення · PCH EXT 32",
-  "480": "Розширення · PCH EXT 33",
-  "481": "Розширення · PCH EXT 34",
-  "482": "Розширення · PCH EXT 35",
-  "483": "Розширення · PCH EXT 36",
-  "484": "Розширення · PCH EXT 37",
-  "485": "Розширення · PCH EXT 38",
-  "486": "Розширення · PCH EXT 39",
-  "487": "Розширення · PCH EXT 40",
-  "488": "Розширення · PCH EXT 41",
-  "489": "Розширення · PCH EXT 42",
-  "490": "Розширення · PCH EXT 43",
-  "491": "Розширення · PCH EXT 44",
-  "492": "Розширення · PCH EXT 45",
-  "493": "Розширення · PCH EXT 46",
-  "494": "Розширення · PCH EXT 47",
-  "495": "Розширення · PCH EXT 48",
-  "496": "Розширення · PCH EXT 49",
-  "497": "Розширення · PCH EXT 50",
-  "498": "Розширення · PCH EXT 51",
-  "499": "Розширення · PCH EXT 52",
-  "500": "Розширення · PCH EXT 53",
-  "501": "Розширення · PCH EXT 54",
-  "502": "Розширення · PCH EXT 55",
-  "503": "Розширення · PCH EXT 56",
-  "504": "Розширення · PCH EXT 57",
-  "505": "Розширення · PCH EXT 58",
-  "506": "Розширення · PCH EXT 59",
-  "507": "Розширення · PCH EXT 60",
-  "508": "Розширення · PCH EXT 61",
-  "509": "Розширення · PCH EXT 62",
-  "510": "Розширення · PCH EXT 63",
-  "511": "Розширення · PCH EXT 64"
-} /* CATALOG_END */;
 const palette = ['#58dfc9','#ffbf74','#7daeff','#f69ddd','#c1df7c','#ff9990','#a9a0ff','#81d3ef','#f7dd7b','#9be0a9','#e1a5ff'];
 const lightPalette = ['#007d71','#974b04','#235bb1','#a2266c','#526a02','#aa362e','#5540b5','#096887','#785703','#20783e','#88408e'];
 const traceColor = color => document.documentElement.dataset.theme==='light' ? lightPalette[palette.indexOf(color)] || color : color;
-const group0 = [
-  {param:'0.4',address:40004,name:'Вихідна частота',unit:'Гц'},
-  {param:'0.8',address:40008,name:'Вихідна напруга',unit:'В'},
-  {param:'0.7',address:40007,name:'Вихідний струм двигуна',unit:'А'},
-  {param:'0.5',address:40005,name:'Уставка частоти',unit:'Гц'},
-  {param:'0.23',address:40023,name:'Температура радіатора',unit:'°C'},
-  {param:'0.9',address:40009,name:'Розрахункова температура двигуна',unit:'%'},
-  {param:'0.10',address:40010,name:'Напруга ланки DC',unit:'В'},
-  {param:'0.2',address:40002,name:'Швидкість двигуна',unit:'об/хв'},
-  {param:'0.14',address:40014,name:'Струм фази A',unit:'А'},
-  {param:'0.15',address:40015,name:'Струм фази B',unit:'А'},
-  {param:'0.16',address:40016,name:'Струм фази C',unit:'А'},
-  {param:'0.30',address:40030,name:'Уставка ПІД',unit:'%'},
-  {param:'0.31',address:40031,name:'Зворотний зв’язок ПІД',unit:'%'}
-];
 const flags = [
   {address:1062,name:'Готовий'}, {address:1061,name:'Робота'},
   {address:1063,event:'fault',codeAddress:1206}, {address:1065,event:'warning',codeAddress:1207},
@@ -386,25 +20,6 @@ const eventDescriptions = {
   25:'Стопоріння двигуна',26:'Втрачено зв’язок із панеллю OP‑11',27:'Перевищено час очікування зв’язку RS',
   28:'Завеликі коливання напруги DC',29:'Вихідна частота вища за межу',30:'Несправність енкодера або його кола'
 };
-const namesUk = {20:'Обрив сигналу AI0',21:'Обрив сигналу AI1',22:'Обрив сигналу AI2',61:'Робота',62:'Готовий',63:'Аварія',65:'Попередження',73:'Блокування',81:'Дискретний вихід DO1',82:'Дискретний вихід DO2',83:'Дискретний вихід DO3',84:'Дискретний вихід DO4',156:'Відносна вихідна напруга',159:'Розрахункова температура двигуна',134:'Аналоговий вхід AI0',135:'Аналоговий вхід AI1',136:'Аналоговий вхід AI2',137:'Вихід ПІД',138:'Мотопотенціометр',149:'Відносна швидкість обертання (модуль)',150:'Відносна швидкість обертання',151:'Відносна вихідна частота',152:'Відносний струм двигуна',157:'Помилка ПІД',158:'Уставка ПІД',160:'Зворотний зв’язок ПІД'};
-const logical = new Set([0,7,20,21,22,126,127,...range(1,6),...range(30,42),...range(59,84),...range(90,93),...range(304,311)]);
-// TWERD MFC710, додаток A. Програмовані формати залишаються сирими словами.
-const pchFormats = new Map([
-  ...[134,135,136,138,140,142,143,147,148,149,151,152,153,156,159,163,176,182,183,184,187]
-    .map(n=>[n,{unit:'%',divisor:10}]),
-  ...[137,150,154,155,157,186].map(n=>[n,{unit:'%',divisor:10,signed:true}]),
-  ...[133,164,165,166,...range(168,174)].map(n=>[n,{unit:'Гц',divisor:10,signed:true}]),
-  [188,minimumReferenceFrequency],
-  ...[167,189].map(n=>[n,{unit:'Гц',divisor:10}]),
-  [190,{unit:'хв',divisor:1}],[195,{unit:'хв',divisor:1}]
-]);
-const catalog = Array.from({length:512}, (_,n) => {
-  const code = 'PCH.' + String(n).padStart(3,'0');
-  const name = n >= 1 && n <= 6 ? 'Цифровий вхід DI' + n : namesUk[n] || documentedNames[n] || 'Резерв';
-  const format = pchFormats.get(n);
-  return {address:1000+n, code, name, alias:documentedNames[n] || '', n, format,
-    kind:logical.has(n) ? 'logic' : format ? 'numeric' : 'raw'};
-});
 const signalGroups = [
   ['Основні вимірювання й уставки', [...group0,...[151,156,152,159,139,150,149,153,154,155,137,157,158,160].map(n=>catalog[n])]],
   ['Входи й виходи', [...[...range(1,6),134,135,136,...range(81,84),...range(20,22)].map(n=>catalog[n]),
@@ -452,8 +67,9 @@ const statusNodes = flags.map(flag => {
 });
 const slowPollAddresses = [41020,42001,42004,42005];
 const slowPollMaxAge = 3000;
+const displayIoAddresses = [...range(1001,1006),...range(1081,1084),...range(1134,1136),40043,40044];
 const auxiliary = [1037,1038,1039,1040,1073,1189,1206,1207,41020,42001,42004,42005,...range(2000,2006),
-  ...range(1001,1006),...range(1081,1084),...range(1134,1136),40043,40044];
+  ...displayIoAddresses];
 function makeIoNodes(id,count) {
   return Array.from({length:count},() => {
   const item = document.createElement('span');
@@ -482,13 +98,14 @@ let source = null;
 let sessionMode = null;
 let lastGood = null;
 let diagnostics = null;
-const diagnosticsVersion='0.1.0-beta.4';
+const diagnosticsVersion='0.1.0-beta.7';
 let displayProfile;
 function readingIsFresh(address,reading) {
   const planned=reading?.period ?? session?.period ?? 500;
   const period=Math.max(planned,Math.min(1.5*planned,reading?.actualPeriod || planned));
   return (!session?.diagnostics || reading?.generation===undefined || reading.generation===session.diagnostics.generation) &&
-    freshReading(reading,performance.now(),period,!slowPollAddresses.includes(address) && (auxiliary.includes(address) || flags.some(f=>f.address===address)));
+    freshReading(reading,performance.now(),period,!slowPollAddresses.includes(address) && !displayIoAddresses.includes(address) &&
+      (auxiliary.includes(address) || flags.some(f=>f.address===address)));
 }
 function measurementProfile(signals) {
   if (displayProfile && displayProfile.refs.length===signals.length && signals.every((s,i)=>displayProfile.refs[i]===s)) return displayProfile.profile;
@@ -507,9 +124,10 @@ let trimmed = false;
 let renderRequested = false;
 let queuedCommand = null;
 let commandBusy = false;
+let stopRequested = false;
 let wakePoll = null;
 let demonstration = null;
-const settings = new Map();
+let settings = new Map();
 const displaySettings = new Map();
 const format = new Intl.NumberFormat('uk-UA',{maximumFractionDigits:6});
 const timeFormat = new Intl.DateTimeFormat('uk-UA',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
@@ -561,19 +179,19 @@ function updateControls() {
   $('arm').disabled = !session || commandBusy || (!healthy && !$('arm').checked);
   $('startDrive').disabled = !armed || !rsStart || currentWord(1061)!==0 || !currentWord(1062) || currentWord(1063)!==0 ||
     diForce===undefined || Boolean(diForce&0x8000) || Boolean(control&blockMask);
-  $('stopDrive').disabled = !healthy || !rsStart || commandBusy;
+  $('stopDrive').disabled = !healthy || !rsStart || (commandBusy && !parameterBatchActive) || stopRequested;
   const stopContext = $('stopContext');
   stopContext.textContent = !session || commandBusy ? '' :
     !healthy ? (rsPermission===0 ? 'Стоп через RS недоступний: PCH.040 = 0 (дозвіл RS).' : 'Стоп через RS очікує свіжих даних ПЧ.') :
     !rsStart ? 'Стоп через RS недоступний: зніми команду пуску з активного джерела, указаного нижче.' :
     control&blockMask ? 'Стоп знімає команду пуску. Для зняття RS-блокування відкрий «Додаткове керування».' : '';
-  stopContext.hidden = !stopContext.textContent;
   $('resetFault').disabled = !armed || !currentWord(1063) || currentWord(1061)!==0 || currentWord(2000)===undefined || Boolean(currentWord(2000)&0x8000);
   const limit = currentWord(1189);
   const max = scale===1 ? 5000 : limit>0 ? Math.min(500,limit/10) : 500;
   $('driveUnit').textContent = unit;
-  $('frequency').max = max;
-  $('frequency').step = scale===1 ? '1' : '0.1';
+  if ($('frequency').max!==String(max)) $('frequency').max = max;
+  const frequencyStep=scale===1 ? '1' : '0.1';
+  if ($('frequency').step!==frequencyStep) $('frequency').step=frequencyStep;
   $('frequency').disabled = $('direction').disabled = $('setFrequency').disabled = !armed || !rsFrequency || Boolean(mode&0xc000) || !scale || (scale===10 && !(limit>0));
   $('pid').disabled = $('setPid').disabled = !armed || !(currentWord(2005)&0x10);
   const targetChannel = {1:'B',2:'A'}[mode&3];
@@ -593,7 +211,6 @@ function updateControls() {
     diForce&0x8000 ? 'Спочатку натисни «Повернути фізичні DI».' : '';
   $('clearBlock').disabled = !session || Boolean(unblockReason);
   unblockContext.textContent = unblockReason;
-  unblockContext.hidden = !unblockReason;
   const canForce = armed && idle && control!==undefined;
   for (const id of ['forceStart','forceSpeed','forcePid','applyForce']) $(id).disabled = !canForce;
   const canTestInputs = canForce && Boolean(control&blockMask) && Boolean(currentWord(1073)) && diForce!==undefined;
@@ -636,8 +253,7 @@ function updateReadouts() {
   });
   $('last').textContent = 'Останнє оновлення – '+(lastGood===null ? '—' : clock(lastGood));
   const mode = currentWord(2006);
-  $('modeWord').hidden = mode===undefined;
-  $('modeWord').textContent = mode===undefined ? '' :
+  $('modeWord').textContent = mode===undefined ? '2006 · —' :
     '2006 · 0x'+mode.toString(16).toUpperCase().padStart(4,'0')+(mode&8 ? ' · готовність до рестарту' : '');
   const sources = currentWord(2004);
   const startSource = [[12,'RS'],[11,'PCH'],[10,'OP‑11'],[9,'дискретні входи']].filter(([bit])=>sources&(1<<bit)).map(([,name])=>name).join(' + ');
@@ -663,7 +279,7 @@ function updateReadouts() {
     const unit = physicalDisplayUnit(signal);
     const value = displayValue(signal,reading?.value);
     const stale=Boolean(reading && !readingIsFresh(address,reading));
-    signal.output.textContent = Number.isFinite(value) ? numberText(value)+(unit ? ' '+unit : '')+(stale ? ' · застаріле' : '') : '—';
+    signal.output.textContent = Number.isFinite(value) ? numberText(value)+(unit ? ' '+unit : '') : '—';
     signal.output.dataset.stale = String(stale);
     signal.output.title = stale ? 'Застарілі дані від '+clock(reading.time) : signal.meta.textContent;
   }
@@ -698,6 +314,11 @@ function renderSignals() {
     meta.textContent = sourceId+' · '+address;
     label.append(meta);
     const output = document.createElement('output');
+    const reading=document.createElement('div');
+    reading.className='signal-reading';
+    const quality=document.createElement('small');
+    quality.textContent='застаріле';
+    reading.append(output,quality);
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.textContent = '×';
@@ -707,7 +328,7 @@ function renderSignals() {
       renderSignals();
       listResults();
     });
-    row.append(checkbox,chip,label,output,remove);
+    row.append(checkbox,chip,label,reading,remove);
     card.append(row,createScaleInputs(signal));
     $('signals').append(card);
     Object.assign(signal,{output,meta});
@@ -911,18 +532,29 @@ function setPause(on) {
   requestPlots();
 }
 function newSession(mode) {
+  const baudRate=Number($('baud').value);
   diagnostics=mode==='real' ? new SessionDiagnostics(crypto.randomUUID(),{unit:Number($('address').value),
-    baudRate:Number($('baud').value),dataBits:8,stopBits:2,parity:'none',flowControl:'none'}) : null;
+    baudRate,dataBits:8,stopBits:2,parity:'none',flowControl:'none',minSilenceMs:rtuSilence(baudRate)}) : null;
   if (diagnostics) {
     diagnostics.profileSequence=0;
     diagnostics.cleared=0;
     diagnostics.detail=$('diagnosticFrames').checked;
     diagnostics.event('session-open');
+    diagnostics.visibilityChanged(document.visibilityState);
     if (source instanceof SerialRtu) source.diagnostics=diagnostics;
   }
-  session = {mode,start:Date.now(),diagnostics};
+  discoveredParameters=new Map();
+  settings=new Map();
+  session = {mode,start:Date.now(),diagnostics,device:compatibilityProfile({model:'MFC710'}),
+    discovered:discoveredParameters,scales:settings};
   displayProfile=null;
   sessionMode = mode;
+  stopRequested=false;
+  displaySettings.clear();
+  for (const section of parameterGroupNodes.values()) {
+    section.page=0;
+    if(section.rendered) renderParameters(section);
+  }
   resetPollTiming();
   resetParameterValues();
   demonstration = mode==='demo' ? {manual:false,running:false,fault:false,frequency:30,output:0,channel:1,pid:60,block:0,force:0,inputs:0} : null;
@@ -938,6 +570,7 @@ function newSession(mode) {
 }
 function record(time,rawWords,signals,retained=[],cycle) {
   const mono=performance.now();
+  const deferred=deferredPollAddresses(signals);
   const received=new Map();
   if (cycle) for (const block of cycle.blocks) if (block.words) {
     for(let i=0;i<block.words.length;i++) received.set(block.first+i,block.end);
@@ -945,7 +578,7 @@ function record(time,rawWords,signals,retained=[],cycle) {
   const stamp=address=>{
     const arrival=received.get(address) ?? mono;
     return {mono:arrival,actualPeriod:cycle?.interval,time:cycle ? diagnostics.at(arrival) : time,generation:cycle?.generation,
-      period:slowPollAddresses.includes(address) ? slowPollMaxAge : cycle?.period ?? session?.period ?? 500};
+      period:deferred.has(address) ? slowPollMaxAge : cycle?.period ?? session?.period ?? 500};
   };
   const values = new Map();
   const watched = new Map(signals.map(signal=>[signal.address,signal]));
@@ -966,7 +599,7 @@ function record(time,rawWords,signals,retained=[],cycle) {
       if (!flags.some(flag=>flag.address===address) || signals.some(signal=>signal.address===address)) values.set(address,value);
     } else if (!retained.includes(address) && latest.has(address)) latest.get(address).fresh = false;
   }
-  if (currentWord(1040)===0 && $('arm').checked) {
+  if (rawWords.get(1040)===0 && $('arm').checked) {
     $('arm').checked = false;
     commandFeedback('Дозвіл команд скинуто: ПЧ вимкнув дозвіл RS (PCH.040 = 0).','bad');
   }
@@ -998,12 +631,20 @@ const periodRounding = 25;
 let preferredManualPeriod = defaultManualPeriod;
 let pollTiming = {};
 
+function deferredPollAddresses(signals) {
+  const selectedAddresses=new Set(signals.map(signal=>signal.address));
+  return new Set([...slowPollAddresses,...displayIoAddresses.filter(address=>!selectedAddresses.has(address))]);
+}
 function pollPlan(signals,skip=[],includeSlow=false) {
-  const essential = [...flags.map(flag=>flag.address),...auxiliary]
-    .filter(address=>!skip.includes(address) && (includeSlow || !slowPollAddresses.includes(address)));
-  const known = new Set([...essential,...skip]);
-  const remaining = signals.map(signal=>signal.address).filter(address=>!known.has(address) && (includeSlow || !slowPollAddresses.includes(address)));
-  return [...registerBlocks(essential),...registerBlocks(remaining)];
+  const deferred=deferredPollAddresses(signals);
+  const available=address=>!skip.includes(address);
+  const essential=[...auxiliary,...flags.map(flag=>flag.address)]
+    .filter(address=>available(address) && !deferred.has(address));
+  const known=new Set([...essential,...skip,...deferred]);
+  const trend=signals.map(s=>s.address).filter(address=>!known.has(address));
+  const plan=[...registerBlocks(essential),...registerBlocks(trend)];
+  if (includeSlow) plan.push(...registerBlocks([...deferred].filter(available)));
+  return plan;
 }
 function wirePeriod(blocks,baud) {
   // 8 bytes in FC03 request, 5 + 2n in the reply, 11 bits per byte in 8N2.
@@ -1175,22 +816,32 @@ function demoWords(elapsed,signals) {
   return words;
 }
 function commandFeedback(message,tone='') {
+  $('dismissCommandResult').hidden = !message;
   $('commandResult').textContent = message;
   $('commandResult').dataset.tone = tone;
 }
 function waitForPoll(ms) {
+  if (ms<=0 || queuedCommand) return Promise.resolve();
   return new Promise(resolve => {
     const finish = () => {
-      clearTimeout(timer);
+      cancel();
       wakePoll = null;
       resolve();
     };
-    const timer = setTimeout(finish,ms);
+    const cancel=source instanceof SerialRtu ? source.scheduleTimer(finish,ms) : pageTimer(finish,ms);
     wakePoll = finish;
-    if (queuedCommand) finish();
   });
 }
 function requestCommand(kind,value) {
+  updateControls();
+  if(kind==='stop' && parameterBatchActive && !$('stopDrive').disabled){
+    stopRequested=true;
+    parameterBatchCancelled=true;
+    commandFeedback('Стоп очікує завершення поточної транзакції.');
+    updateControls();
+    wakePoll?.();
+    return;
+  }
   if (!session || commandBusy) return;
   const button = {start:'startDrive',stop:'stopDrive',reset:'resetFault',frequency:'setFrequency',pid:'setPid',
     channel:'switchChannel',block:'setBlock',unblock:'clearBlock',force:'applyForce',inputs:'applyInputs',restore:'restoreInputs'}[kind];
@@ -1388,14 +1039,21 @@ function showPlanOutcome(command,results,failure) {
   const count = results.filter(row=>row.status==='confirmed').length;
   parameterFeedback('Підтверджено '+count+' із '+results.length+'. '+(failure?.message || 'План виконано.'),failure ? 'bad' : 'good');
 }
-async function handleParameterPlan(current,transport,command) {
+async function handleParameterPlan(current,transport,command,checkpoint) {
   const permitted = () => session===current && $('arm').checked && !parameterBatchCancelled;
+  const checkedTransport={
+    read:(...args)=>{
+      if(!permitted()) throw new RtuError('interlock','Пакет зупинено.');
+      return transport.read(...args);
+    },
+    writeVerified:(...args)=>transport.writeVerified(...args)
+  };
   try {
     const {results,failure} = await executeParameterPlan(command.value,{
-      permitted,
-      read:async address=>(await transport.read(address,1))[0],
-      verifyTarget:command.restore ? ()=>verifyRestoreTarget(transport,command.restore) : undefined,
-      execute:(value,onSend)=>executeDriveCommand(transport,{kind:'parameter',value},permitted,onSend),
+      permitted,checkpoint,
+      read:async address=>(await checkedTransport.read(address,1))[0],
+      verifyTarget:command.restore ? ()=>verifyRestoreTarget(checkedTransport,command.restore) : undefined,
+      execute:(value,onSend)=>executeDriveCommand(checkedTransport,{kind:'parameter',value},permitted,onSend),
       onProgress:i=>parameterFeedback('Крок '+(i+1)+' із '+command.value.length+' · '+parameterCatalog.get(command.value[i].address).id)
     });
     if (session && session!==current) return;
@@ -1408,17 +1066,19 @@ async function handleParameterPlan(current,transport,command) {
     refreshParameterRows();
   } finally {
     if (session===current) {
-      commandBusy = false;
+      if(stopRequested) queuedCommand={kind:'stop'};
+      commandBusy=stopRequested;
+      stopRequested=false;
       parameterBatchActive = parameterBatchCancelled = false;
       updateControls();
     }
   }
 }
-async function handleCommand(current,transport) {
+async function handleCommand(current,transport,checkpoint) {
   const command = queuedCommand;
   queuedCommand = null;
   let writeAttempted = false;
-  if (command.kind==='parameterPlan') return handleParameterPlan(current,transport,command);
+  if (command.kind==='parameterPlan') return handleParameterPlan(current,transport,command,checkpoint);
   const feedback = commandFeedback;
   try {
     const stillPermitted = () => session===current && (command.kind==='stop' || $('arm').checked);
@@ -1461,53 +1121,71 @@ async function handleCommand(current,transport) {
     }
   }
 }
+async function pollOnce(current,transport) {
+  const log=current.diagnostics;
+  const start = performance.now();
+  const signals = [...selected.values()];
+  const configuration = pollConfiguration(signals);
+  let words = new Map();
+  let retained = [];
+  let cycle;
+  let ioError;
+  if (current.mode==='demo') {
+    words = demoWords((Date.now()-current.start)/1000,signals);
+    status(words.size ? 'Демо · симуляція' : 'Демо · втрата зв’язку','demo',
+      words.size ? 'Сценарій насоса, дані змодельовано.' : 'Симульований тайм-аут відповіді.');
+  } else {
+    current.period=getPeriod(configuration);
+    if (log.retry) {log.isolation.reset();log.probe=true;log.retry=false;log.event('recheck-addresses');}
+    cycle=log.begin(current.period);
+    const slowDue=start>=(current.nextSlowRead ?? 0);
+    if (slowDue) current.nextSlowRead=start+slowPollMaxAge;
+    const result=await collectPoll(log,cycle,transport,skip=>pollPlan(signals,skip,slowDue),signals,()=>session===current,()=>stopRequested);
+    if (session!==current) return;
+    words=result.words;
+    ioError=result.ioError;
+    if (!slowDue && words.has(1040) && words.has(2006)) retained=[...deferredPollAddresses(signals)];
+  }
+  const ended = performance.now();
+  record(log ? log.at(ended) : Date.now(),words,signals,retained,cycle);
+  if (log) {
+    log.inFlight=null;
+    const {valid,scheduled,answered}=log.summary;
+    const complete=valid>0 && valid===scheduled && cycle.blocks.every(b=>['ok','not-scheduled'].includes(b.result));
+    const probe=log.probe && cycle.blocks.find(b=>b.phase==='probe');
+    status(complete ? 'Обмін повний' :
+      answered ? 'Вузол відповідає · неповні дані' : 'Немає підтвердженої відповіді',complete ? 'good' : 'bad',
+      probe ? 'Порт відкритий · вузол '+log.serial.unit+' · '+log.serial.baudRate+' біт/с 8N2 · FC03 @'+probe.first+' · '+probe.result :
+        'Канали '+valid+' із '+scheduled+' · відсутні '+(scheduled-valid));
+    updateDiagnostics();
+    if (ioError) return stopSession(ioError.message);
+  }
+  if (configuration.key===pollConfiguration().key) trackPoll(configuration,log ? start : ended);
+  current.nextMonitor=start+getPeriod(configuration);
+  return start;
+}
 async function run(current) {
   const transport = source;
   const log=current.diagnostics;
   while (session===current) {
     if (queuedCommand) {
       if(log) { log.phase='command'; log.event('command-start',{kind:queuedCommand.kind}); }
-      try { await handleCommand(current,transport); }
+      try {
+        await handleCommand(current,transport,async()=>{
+          if(!stopRequested && performance.now()>=(current.nextMonitor ?? 0)){
+            await pollOnce(current,transport);
+            if(log) log.phase='command';
+          }
+        });
+      }
       finally { if(log) { log.event('command-end');log.phase='idle'; } }
       current.nextSlowRead = 0;
     }
     if (session!==current) return;
-    const start = performance.now();
-    const signals = [...selected.values()];
-    const configuration = pollConfiguration(signals);
-    let words = new Map();
-    let retained = [];
-    let cycle;
-    let ioError;
-    if (current.mode==='demo') {
-      words = demoWords((Date.now()-current.start)/1000,signals);
-      status(words.size ? 'Демо · симуляція' : 'Демо · втрата зв’язку','demo',
-        words.size ? 'Сценарій насоса, дані змодельовано.' : 'Симульований тайм-аут відповіді.');
-    } else {
-      current.period=getPeriod(configuration);
-      if (log.retry) {log.isolation.reset();log.probe=true;log.retry=false;log.event('recheck-addresses');}
-      cycle=log.begin(current.period);
-      const slowDue=start>=(current.nextSlowRead ?? 0);
-      if (slowDue) current.nextSlowRead=start+slowPollMaxAge;
-      const result=await collectPoll(log,cycle,transport,skip=>pollPlan(signals,skip,slowDue),signals,()=>session===current);
-      if (session!==current) return;
-      words=result.words;
-      ioError=result.ioError;
-      if (!slowDue && words.has(1040) && words.has(2006)) retained=slowPollAddresses;
-    }
-    const ended = performance.now();
-    record(log ? log.at(ended) : Date.now(),words,signals,retained,cycle);
-    if (log) {
-      log.inFlight=null;
-      const {valid,scheduled,answered}=log.summary;
-      const complete=valid>0 && valid===scheduled && cycle.blocks.every(b=>['ok','not-scheduled'].includes(b.result));
-      status(complete ? 'Обмін повний' :
-        answered ? 'Вузол відповідає · неповні дані' : 'Немає підтвердженої відповіді',complete ? 'good' : 'bad',
-        'Канали '+valid+' із '+scheduled+' · відсутні '+(scheduled-valid));
-      updateDiagnostics();
-      if (ioError) return stopSession(ioError.message);
-    }
-    if (configuration.key===pollConfiguration().key) trackPoll(configuration,log ? start : ended);
+    if(queuedCommand) continue;
+    const start=await pollOnce(current,transport);
+    if(session!==current) return;
+    const configuration=pollConfiguration();
     if (current.mode==='real' && !queuedCommand) {
       const deadline = start+getPeriod(configuration);
       for (let step=0;step<4 && session===current && !queuedCommand;step++) {
@@ -1525,7 +1203,12 @@ async function run(current) {
     await waitForPoll(Math.max(0,getPeriod()-(performance.now()-start)));
   }
 }
-const parameterCatalog = new Map();
+let discoveredParameters = new Map();
+function discoverParameter(address){
+  if(parameterCatalog.has(address) || discoveredParameters.has(address)) return;
+  const group=Math.floor((address-40000)/1000),index=address%1000;
+  discoveredParameters.set(address,{group,index,address,id:group+'.'+index,name:'Регістр '+address,confirmation:'raw'});
+}
 const parameterValues = new Map();
 const parameterRowNodes = new Map();
 let parameterReadQueue = [];
@@ -1534,275 +1217,11 @@ let pendingParameterAddress;
 let parameterGroupScan = null;
 const parameterDrafts = new Map();
 const parameterGroupNodes = new Map();
-const parameterGroupTitles = ['Поточні величини','Конфігурація привода','Завдання та керування',
-  'Аварії й захисти','Доступ, RS та індикація','Насоси та функції ПЛК','Універсальні блоки ПЛК'];
 let parameterBatchCancelled = false;
 let parameterBatchActive = false;
 let reviewedParameterChanges = [];
 let reviewedParameterRestore = null;
 const parameterPageSize = 20;
-const parameterPanelUnits = ['', 'В', 'А', 'Гц', 'об/хв', '%', 'Ом', 'кГц', '°C', 'кВт',
-  'Н·м', 'кВт·год', 'мГн', 'с', 'год', 'мс', 'мОм', 'м/с', 'шт.', 'імп.', 'гПа', 'бар',
-  'м', 'мм', 'м/хв', 'Вб', 'МВт·год', 'квар', 'хв'];
-
-const plcFunctionNames = plcFunctions.map(entry=>entry?.[0]);
-
-function addParameter(id,name,format,displayFormat) {
-  const [group,index] = id.split('.').map(Number);
-  const address = 40000+group*1000+index;
-  parameterCatalog.set(address,{id,name,format,displayFormat,group,index,address});
-}
-function registerParameterDisplay() {
-  // TWERD MFC710 OP-11, Appendices A–C. Display metadata is independent of write validation.
-  const numbers = (unit='',divisor=1,min=0) => ({unit,divisor,min});
-  const time = numbers('с',10), preciseTime = numbers('с',100);
-  const frequency = numbers('Гц',10), percent = numbers('%',10), signedPercent = numbers('%',10,-1);
-  const integer = numbers(), signedInteger = numbers('',1,-1);
-  const options = (...labels) => ({options:labels});
-  const yesNo = options('Ні','Так');
-  const reaction = options('Без реакції','Попередження','Аварія');
-  const reactionWithHold = options(...reaction.options,'Остання частота','Постійна частота 7');
-  const pch = {kind:'pch'};
-  const parameter = {kind:'group0'};
-  const panelUnits = options(...parameterPanelUnits.map(unit=>unit || 'Без одиниці'));
-  const analogVoltage = options('0–10 В','10–0 В','2–10 В','10–2 В');
-  const analogMode = options('0–10 В / 0–20 мА','10–0 В / 20–0 мА','2–10 В / 4–20 мА','10–2 В / 20–4 мА');
-  const motorChoice = options(...Array.from({length:5},(_,i)=>'Двигун '+i),'За параметром 1.26');
-  const motorMemory = options('Без дії',null,...Array.from({length:4},(_,i)=>'Двигун '+(i+1)));
-  const userRef = options('Вимкнено','UR1','UR2','UR3','UR4');
-  const unknownScale = unit => ({kind:'unknownScale',unit});
-  const add = (group,rows) => {
-    for (const [index,name,displayFormat] of rows) {
-      const current = parameterCatalog.get(40000+group*1000+index);
-      addParameter(group+'.'+index,name || current?.name,current?.format,displayFormat || current?.displayFormat);
-    }
-  };
-  const series = (first,count,name,format) => Array.from({length:count},(_,i)=>[first+i,name(i),format]);
-
-  add(0,[
-    [1,null,{kind:'panel',unitIndex:44026}],[3,null,numbers('об/хв',1,-1)],
-    [6,null,signedPercent],[9,null,percent],[11,null,unknownScale('В')],
-    [12,null,unknownScale('кВт')],[13,null,unknownScale('кВт·год')],
-    [17,null,unknownScale('cos φ')],[18,'Потік статора',unknownScale('Вб')],
-    [19,null,numbers('об/хв',1,-1)],...series(20,3,()=>null,unknownScale('°C')),
-    [32,null,signedPercent],[33,null,signedPercent],[34,null,{kind:'code'}],
-    [35,null,numbers('год')],[38,null,numbers('хв')],
-    ...series(40,8,()=>null,signedPercent),
-    [48,null,{kind:'mask',prefix:'DI',width:6}],[49,null,{kind:'mask',prefix:'DO',width:4}],
-    [50,null,{kind:'hex'}],[51,null,{kind:'version'}],[52,null,{kind:'rsReference'}],[53,null,percent],
-    ...Array.from({length:4},(_,i)=>[54+i,null,{kind:'panel',unitIndex:44061+i*3}]),
-    [60,null,integer],...series(70,5,()=>null,unknownScale('А')),
-    [75,null,unknownScale('В')],[76,null,unknownScale('°C')],[77,null,unknownScale('°C')],
-    [78,null,{kind:'code'}],[79,null,{kind:'code'}]
-  ]);
-  add(1,[
-    [10,'Ідентифікація двигуна',options('Вимкнено','На зупиненому двигуні','Тест на 25 Гц','Тест на 50 Гц')],
-    [11,'Опір обмоток статора',unknownScale('Ом')],[12,'Опір ротора',unknownScale('Ом')],
-    [13,'Головна індуктивність',unknownScale('мГн')],[14,'Індуктивність статора',unknownScale('мГн')],
-    [15,'Індуктивність ротора',unknownScale('мГн')],[16,'Додаткова індуктивність',unknownScale('мГн')],
-    [18,'Збереження даних двигуна',motorMemory],[19,'Читання даних двигуна',motorMemory],
-    [21,'Частота комутації',numbers('кГц',10)],[22,'Випадкова модуляція',numbers('%')],
-    [25,'Вибір активного двигуна',motorChoice],[26,'Джерело вибору двигуна',pch],
-    [35,'Округлення кривої розгону й гальмування',numbers('%')],[36,'Джерело вибору розгону й гальмування 1/2',pch],
-    [43,'Межа моменту в режимі двигуна',percent],[44,'Межа моменту в генераторному режимі',percent],
-    [45,'Джерело прямого завдання моменту',pch],[50,'Напруга U0 характеристики U/f',percent],
-    [51,'Частота F0 характеристики U/f',percent],[52,'Напруга U1 характеристики U/f',percent],
-    [53,'Частота F1 характеристики U/f',percent],[54,'Компенсація падіння напруги',percent],
-    [55,'Мінімальна частота пуску',frequency],[60,'Компенсація ковзання',yesNo],
-    [61,'Підхоплення двигуна на ходу',options('Вимкнено','Один напрямок від fзад або fмакс','Обидва напрямки від fзад або fмакс','Один напрямок від fмакс','Обидва напрямки від fмакс')],
-    [62,'Обмеження перенапруги в ланці DC',yesNo],[63,'Керування за низькою напругою DC (сервісний)'],
-    [64,'Спосіб зупинки',options('За рампою','Вибіг')],[65,'Дозволений напрямок',options('Обидва напрямки','Праворуч','Ліворуч')],
-    [66,'Напруга гальмування постійним струмом',percent],[67,'Час гальмування постійним струмом',time],
-    [68,'Мінімальний час зупинки',preciseTime],[69,'Джерело увімкнення гальмування постійним струмом',pch],
-    [70,'Коефіцієнт підсилення регулятора швидкості',integer],[71,'Час інтегрування регулятора швидкості',preciseTime],
-    [72,'Коефіцієнт підсилення регулятора моменту',numbers('',100)],[73,'Час інтегрування регулятора моменту',numbers('',100)],
-    [74,'Коефіцієнт підсилення регулятора потоку',integer],[75,'Час інтегрування регулятора потоку',numbers('',1000)],
-    [80,'Кількість імпульсів енкодера на оберт',numbers('імп/об')],[81,'Інверсія напрямку енкодера',yesNo],
-    [82,'Зміщення енкодера (сервісний)'],[83,'Нуль енкодера (сервісний)'],
-    [85,'Початкова напруга підхоплення',percent],[86,'Час підхоплення',time],
-    ...series(90,6,i=>(i%2 ? 'Верхня' : 'Нижня')+' межа виключеної частоти '+(1+Math.floor(i/2)),frequency),
-    [96,'Джерело увімкнення сушіння двигуна',pch],[97,'Межа струму сушіння',numbers('%')],
-    [98,'Межа напруги сушіння',numbers('%')],[99,'Граничний час сушіння',numbers('год',10)],
-    [100,'Режим активного випрямляча',options('Вимкнено','У стані готовності','У стані роботи','Пуск двигуна після пуску AcR')],
-    [101,'Уставка напруги ланки DC',numbers('В')],[102,'Уставка реактивного струму AcR',signedPercent],
-    [103,'Межа струму AcR',percent],[104,'Індуктивність мережевих дроселів',numbers('мГн',1000)],
-    ...series(105,6,i=>['Kp','Ki'][i%2]+' регулятора AcR '+['Udc','Id','Iq'][Math.floor(i/2)],integer),
-    [112,'Поправка частоти комутації AcR (сервісний)',numbers('Гц')],[113,'Режим синхронізації (сервісний)',{kind:'code'}]
-  ]);
-  add(2,[
-    ...[1,2,3,4,5].map(index=>[index,null,pch]),
-    [6,'Джерело напрямку A',pch],[7,'Джерело напрямку B',pch],
-    [8,null,options('DI1: пуск/стоп, DI2: напрямок','DI1: пуск праворуч, DI2: пуск ліворуч','DI1: пуск по фронту, DI2: стоп по спаду','DI1: пуск по фронту, DI2: стоп по спаду, DI3: напрямок','DI1: пуск/стоп')],
-    [9,'Джерело завдання моменту A',pch],[10,'Джерело завдання моменту B',pch],
-    [14,'Зупинка нижче мінімальної частоти',yesNo],[15,'Скидання місцевої команди пуску',yesNo],
-    [16,'Затримка підключення завдання',time],[18,'Блокування автопуску',yesNo],
-    [20,'Джерело збільшення мотопотенціометра',pch],[21,'Джерело зменшення мотопотенціометра',pch],
-    [22,'Режим мотопотенціометра',options('Скидання при стопі','Збереження, зміна в роботі','Відстеження поточного завдання','Збереження, зміна також на зупинці')],
-    [23,'Час зміни мотопотенціометра',time],
-    ...series(30,3,i=>'Джерело біта W'+(i+1)+' вибору постійної частоти',pch),
-    [40,null,analogVoltage],[41,null,analogMode],[42,null,analogMode],
-    ...series(43,3,i=>'Масштаб AI'+i,signedPercent),...series(46,3,i=>'Зміщення AI'+i,signedPercent),
-    ...series(49,3,i=>'Стала часу фільтра AI'+i,preciseTime),
-    [60,null,pch],[61,null,pch],[62,'Інверсія похибки ПІД',yesNo],
-    [63,'Коефіцієнт P регулятора ПІД',numbers('%')],[64,'Стала часу I регулятора ПІД',preciseTime],
-    [65,'Коефіцієнт D регулятора ПІД',numbers('%')],[66,'Верхня межа виходу ПІД',percent],
-    [67,'Нижня межа виходу ПІД',signedPercent],
-    [68,'Поведінка виходу ПІД при зупинці',options('Скидання виходу','ПІД активний постійно','Відстеження поточного завдання')],
-    [69,'Тип алгоритму ПІД (сервісний)',{kind:'code'}],[70,'Затримка переходу в сон',numbers('с')],
-    [71,'Поріг виходу зі сну',percent],
-    ...series(80,2,i=>'Джерело AO'+(i+1),pch),...series(82,2,i=>'Конфігурація AO'+(i+1),analogMode),
-    ...series(84,2,i=>'Масштаб AO'+(i+1),percent),...series(86,2,i=>'Стала часу фільтра AO'+(i+1),preciseTime),
-    ...series(90,8,i=>'Функція '+(i%2+1)+' виходу '+['K1','K2','K3','DO4'][Math.floor(i/2)],pch),
-    [101,'Затримка відпускання зовнішнього гальма',time],[102,'Поріг швидкості для гальма',numbers('об/хв')],
-    [103,'Час створення моменту до команди затискання гальма',time],
-    [110,null,pch],[111,'Джерело зовнішнього блокування',pch],[112,'Джерело аварійної зупинки',pch],
-    [113,'Джерело дозволу AcR',pch]
-  ]);
-  add(3,[
-    [1,'Захист за термореле двигуна',yesNo],[2,'Тепловий захист I²t',yesNo],
-    [3,'Уставка теплового захисту двигуна',percent],[4,'Уставка теплового захисту на нульовій швидкості',percent],
-    [5,'Стала часу нагрівання двигуна',numbers('хв')],[6,'Скидання лічильника енергії',yesNo],
-    [10,null,pch],[11,null,pch],
-    ...series(12,2,i=>'Активний рівень зовнішньої аварії '+(i+1),options('Низький','Високий')),
-    [20,'Дозвіл контролю обриву аналогового входу',pch],
-    [23,'Реакція на обрив аналогового сигналу',reactionWithHold],[30,'Реакція на несиметрію',reaction],
-    [35,'Поріг струму витоку на землю',percent],[40,'Реакція на стопоріння',reaction],
-    [41,'Частота визначення стопоріння',frequency],[42,'Час визначення стопоріння',numbers('с')],
-    [45,'Реакція на відхилення швидкості',reaction],[46,'Допустиме відхилення швидкості',numbers('об/хв')],
-    [47,'Час допустимого відхилення швидкості',time],[50,'Реакція на недовантаження',reaction],
-    [51,'Час визначення недовантаження',numbers('с')],[52,'Поріг моменту недовантаження',percent],
-    [55,'Допустимий час роботи гальмівного резистора',numbers('с')],
-    [56,'Реакція на перевантаження гальмівного резистора',reaction],[57,'Реакція на втрату зв’язку з AcR',reaction],
-    [60,null,reactionWithHold],[65,'Реакція на втрату зв’язку з OP‑11',reactionWithHold],
-    [66,'Час очікування зв’язку з OP‑11',numbers('с')],[70,'Джерело зовнішнього скидання аварії',pch],
-    [72,'Вікно обліку автоматичних перезапусків',time],[73,'Затримка автоматичного перезапуску',time],
-    ...['низької напруги DC','високої напруги DC','надструму','перегріву','обриву аналогового сигналу']
-      .map((name,i)=>[74+i,'Автоперезапуск після '+name,yesNo]),
-    ...series(80,32,i=>(i%2 ? 'Напрацювання на момент аварії ' : 'Аварія ')+(1+Math.floor(i/2)))
-      .map(([index,name])=>[index,name,index%2 ? numbers('год') : {kind:'fault'}])
-  ]);
-  add(4,[
-    [1,null,yesNo],[2,'Рівень доступу / код',{kind:'code'}],[3,'Новий код доступу',{kind:'code'}],
-    [4,'Завантаження заводських налаштувань',{kind:'code'}],[5,'Збереження змін в EEPROM',yesNo],
-    [6,null,yesNo],[7,null,pch],[8,null,options('38 400 біт/с','57 600 біт/с','9 600 біт/с','19 200 біт/с')],
-    [9,null,integer],...series(10,4,i=>'Рядок '+(i%2+1)+' дисплея в стані '+(i<2 ? 'STOP' : 'RUN'),parameter),
-    ...series(14,7,i=>'Параметр швидкого перегляду SP'+(i+1),parameter),
-    [21,'Контраст дисплея',integer],[22,'Налаштування годинника RTC',{kind:'code'}],
-    [26,null,panelUnits],[28,'Масштаб лічильника обертів',integer],[29,'Джерело скидання лічильника обертів',pch],
-    [30,'Вибір користувацької уставки',userRef],[31,'Номер активної користувацької уставки',userRef],
-    ...series(32,4,i=>'Значення користувацької уставки UR'+(i+1)).map(([index,name])=>[index,name,{kind:'panel',unitIndex:44038+(index-32)*4}]),
-    ...Array.from({length:4},(_,i)=>[
-      [36+i*4,'Мінімум UR'+(i+1),{kind:'panel',unitIndex:44038+i*4}],
-      [37+i*4,'Максимум UR'+(i+1),{kind:'panel',unitIndex:44038+i*4}],
-      [38+i*4,'Одиниця UR'+(i+1),panelUnits],[39+i*4,'Десяткові знаки UR'+(i+1),integer],
-      [60+i*3,'Джерело величини U'+(i+1),pch],[61+i*3,'Одиниця величини U'+(i+1),panelUnits],
-      [62+i*3,'Десяткові знаки величини U'+(i+1),integer]
-    ]).flat(),
-    [72,'Швидкість CAN',{options:{0:'62,5 кбіт/с',1:'125 кбіт/с',3:'250 кбіт/с',5:'500 кбіт/с',7:'1 Мбіт/с'}}],
-    [73,'Тайм-аут CAN MTo (сервісний)',numbers('мс')],[74,'Тайм-аут CAN STo (сервісний)',time],
-    [75,'Номер вузла призначення CAN',integer],...series(80,8,i=>'Джерело моніторингу ACT '+(i+1),{kind:'code'})
-  ]);
-  add(5,[
-    [1,'Джерело лінійної швидкості',pch],[2,'Джерело завдання зусилля',pch],
-    [3,'Максимальна лінійна швидкість',numbers('м/с',100)],[4,'Мінімальний діаметр рулону',numbers('мм',10)],
-    [5,'Максимальний діаметр рулону',numbers('мм',10)],[6,'Момент тертя',percent],
-    [10,'Керування групою насосів',yesNo],...series(11,5,()=>null,options('Від мережі','Від ПЧ або мережі')),
-    ...series(16,5,()=>null,pch),[21,'Інтервал заміни ведучого насоса',numbers('год')],
-    [22,'Затримка увімкнення додаткового насоса',time],[23,'Затримка вимкнення додаткового насоса',time],
-    [24,'Поріг відтермінування заміни насоса',pch],[25,'Частота підключення додаткового насоса',frequency],
-    [26,'Гістерезис підключення додаткового насоса',percent],[27,'Джерело завдання групи насосів',pch],
-    [28,'Максимум одночасно працюючих насосів',integer],[29,'Джерело активації насоса 6',pch],
-    [30,'Мінімальна пауза роботи насоса',numbers('с')],[40,'Джерело увімкнення секвенсора',pch],
-    [41,'Сервісний параметр секвенсора'],[42,'Кількість станів секвенсора',integer],
-    ...series(43,8,i=>'Джерело часу стану '+(i+1),pch),
-    ...['Наступний стан','Попередній стан','Скидання','Встановлення стану','Номер заданого стану']
-      .map((name,i)=>[51+i,'Секвенсор · '+name,pch]),
-    ...Array.from({length:2},(_,i)=>{
-      const start = 60+i*20, name = 'MUX'+(i+1);
-      return [[start,name+' · дозвіл',pch],[start+1,name+' · сервісний параметр'],
-        [start+2,name+' · вихід у вимкненому стані',signedInteger],[start+3,name+' · вибір входу',pch],
-        ...series(start+4,8,j=>name+' · вхід '+(j+1),pch)];
-    }).flat(),
-    [100,'Сервісний параметр CSU'],[101,'Джерело входу X формувача CSU',pch],
-    ...series(102,10,i=>'Координата '+(i%2 ? 'Y' : 'X')+' точки '+(1+Math.floor(i/2))+' CSU',signedInteger),
-    [145,null,integer]
-  ]);
-  add(6,Array.from({length:48},(_,i)=>{
-    const first = i*4+1;
-    return [[first,null,{options:plcFunctionNames}],...series(first+1,3,()=>null,{kind:'plcInput'})];
-  }).flat());
-}
-function registerParameters() {
-  const decimal = (min,max,unit) => ({min,max,unit,divisor:10});
-  const integer = (min,max,unit='') => ({min,max,unit,divisor:1});
-  const choices = (labels,first=0) => ({options:Object.fromEntries(labels.map((label,i)=>[first+i,label])),divisor:1,unit:''});
-  const reference = choices(['Панель OP‑11','AI0','AI1','AI2','Вихід ПІД','Мотопотенціометр','RS'],133);
-  const start = choices(['Дискретні входи','Панель OP‑11','RS'],30);
-  for (const signal of group0) addParameter(signal.param,signal.name);
-  for (const [index,name] of [[1,'Швидкість процесу'],[3,'Задана швидкість двигуна'],[6,'Момент двигуна'],
-    [11,'Напруга мережі'],[12,'Вихідна потужність'],[13,'Енергія двигуна'],[17,'Коефіцієнт потужності'],
-    [18,'Потік статора'],[19,'Швидкість за енкодером'],[20,'Температура радіатора 1'],[21,'Температура радіатора 2'],
-    [22,'Температура радіатора 3'],[32,'Помилка ПІД'],[33,'Вихід ПІД'],[34,'Стан групи насосів'],
-    [35,'Напрацювання'],[36,'Дата RTC'],[37,'Час RTC'],[38,'Час до кінця сушіння'],
-    [40,'Аналоговий вхід AI0'],[41,'Аналоговий вхід AI1'],[42,'Аналоговий вхід AI2'],
-    [43,'Аналоговий вихід AO1'],[44,'Аналоговий вихід AO2'],[45,'Аналогове завдання A0'],
-    [46,'Аналогове завдання A1'],[47,'Аналогове завдання A2'],[48,'Стани DI'],[49,'Стани DO'],
-    [50,'Слово керування RS'],[51,'Версія ПЗ'],[52,'Завдання через RS'],[53,'Завдання ПІД через RS'],
-    [54,'Значення користувача 1'],[55,'Значення користувача 2'],[56,'Значення користувача 3'],
-    [57,'Значення користувача 4'],[60,'Активний двигун'],[70,'AcR · струм L1'],[71,'AcR · струм L2'],
-    [72,'AcR · струм L3'],[73,'AcR · активний струм'],[74,'AcR · реактивний струм'],[75,'AcR · напруга мережі'],
-    [76,'AcR · температура 1'],[77,'AcR · температура 2'],[78,'AcR · код аварії'],[79,'AcR · версія ПЗ']]) addParameter('0.'+index,name);
-  // Display resolution follows the parameter table in TWERD MFC710 OP-11, Appendix C.
-  for (const [id,name,format,displayFormat] of [
-    ['1.1','Номінальна потужність двигуна',null,{divisor:10,unit:'кВт'}],
-    ['1.2','Номінальна швидкість двигуна',null,{divisor:1,unit:'об/хв'}],
-    ['1.3','Номінальний струм двигуна',null,{divisor:100,unit:'А'}],
-    ['1.4','Номінальна напруга двигуна',null,{divisor:1,unit:'В'}],
-    ['1.5','Номінальна частота двигуна',null,{divisor:10,unit:'Гц'}],
-    ['1.6','Номінальний cos φ двигуна',null,{divisor:100}],
-    ['1.20','Алгоритм керування двигуном',null,choices(['U/f лінійний','U/f квадратичний','Векторний без енкодера','Векторний з енкодером'])],
-    ['1.30','Розгін 1',decimal(0,600,'с')],['1.31','Гальмування 1',decimal(0,600,'с')],
-    ['1.32','Розгін 2',decimal(0,600,'с')],['1.33','Гальмування 2',decimal(0,600,'с')],
-    ['1.34','Час штатної зупинки',decimal(0,600,'с')],['1.40','Максимальна вихідна частота',decimal(0,600,'Гц')],
-    ['1.41','Обмеження струму в режимі двигуна',decimal(0,180,'%')],['1.42','Обмеження струму в генераторному режимі',decimal(0,180,'%')],
-    ['1.64','Спосіб штатної зупинки'],['1.65','Дозвіл напрямків обертання'],
-    ['2.1','Джерело перемикання A/B',choices(['Канал A','DI1','DI2','DI3','DI4','DI5','DI6','Канал B'])],
-    ['2.2','Джерело завдання A',reference],['2.3','Джерело завдання B',reference],
-    ['2.4','Джерело пуску A',start],['2.5','Джерело пуску B',start],
-    ['2.8','Режим пуску з дискретних входів',integer(0,4)],
-    ['2.11','Частота завдання, що відповідає 0 %',minimumReferenceFrequency],
-    ['2.12','Частота завдання, що відповідає 100 %',decimal(0,550,'Гц')],
-    ['2.13','Мінімальний модуль частоти завдання',decimal(0,550,'Гц')],
-    ...Array.from({length:7},(_,i)=>['2.'+(33+i),'Постійна частота '+(i+1),decimal(-550,550,'Гц')]),
-    ['2.40','Конфігурація AI0'],['2.41','Конфігурація AI1'],['2.42','Конфігурація AI2'],
-    ['2.60','Джерело уставки ПІД',choices(['Мотопотенціометр ПІД','RS','Панель OP‑11','Завдання A0','Завдання A1','Завдання A2'],141)],
-    ['2.61','Джерело зворотного зв’язку ПІД',choices(['Завдання A0','Завдання A1','Завдання A2'],144)],
-    ['2.90','Функція K1'],['2.91','Функція K2'],['2.92','Функція K3'],['2.96','Функція DO4'],
-    ['2.98','Поріг частоти 1',decimal(0,550,'Гц')],['2.99','Поріг частоти 2',decimal(0,550,'Гц')],
-    ['2.100','Поріг температури радіатора',integer(0,80,'°C')],
-    ['2.110','Джерело дозволу роботи привода'],
-    ['3.10','Джерело зовнішньої аварії 1'],['3.11','Джерело зовнішньої аварії 2'],
-    ['3.60','Реакція на втрату RS',choices(['Без реакції','Попередження','Аварія','Остання частота','Постійна частота 7'])],
-    ['3.61','Час очікування RS',integer(0,600,'с')],
-    ['3.71','Кількість автоматичних рестартів',integer(0,6)],
-    ['4.1','Блокування змін параметрів'],['4.6','Доступність PCH'],['4.7','Джерело дозволу RS'],
-    ['4.8','Швидкість RS'],['4.9','Адреса Modbus'],
-    ['4.23','Мова панелі OP‑11',choices(['Польська','Англійська'])],
-    ['4.25','Масштаб швидкості процесу',decimal(0,500,'%')],
-    ['4.26','Одиниця швидкості процесу'],['4.27','Десяткові знаки швидкості процесу',integer(0,3)],
-    ...Array.from({length:4},(_,i)=>['4.'+(80+i),'Джерело актуального значення '+(i+1)]),
-    ...Array.from({length:5},(_,i)=>['5.'+(11+i),'Конфігурація насоса '+(i+1)]),
-    ...Array.from({length:5},(_,i)=>['5.'+(16+i),'Дозвіл насоса '+(i+1)]),
-    ...Array.from({length:24},(_,i)=>['5.'+(120+i),'Константа ПЛК '+(i+1),integer(-32000,32000)]),
-    ['5.144','Дозвіл ПЛК',choices(['Вимкнено','Увімкнено'])],['5.145','Кількість виконуваних блоків ПЛК']
-  ]) addParameter(id,name,format,displayFormat);
-  for (let block=1;block<=48;block++) {
-    const base = (block-1)*4+1;
-    addParameter('6.'+base,'Функція блоку '+block,integer(0,lastWritablePlcFunction));
-    ['A','B','C'].forEach((port,i)=>addParameter('6.'+(base+i+1),'Вхід '+port+' блоку '+block,integer(0,511,'PCH')));
-  }
-  registerParameterDisplay();
-}
 function parameterPchText(word,label) {
   const source = catalog[word];
   return source ? source.code+' · '+(label || source.name) : word+' · код джерела';
@@ -1810,8 +1229,12 @@ function parameterPchText(word,label) {
 function parameterWordIndex(map) {
   return new Map(map.parameters.map(({address,word})=>[address,word]));
 }
-function parameterText(spec,word,readWord=address=>parameterValues.get(address)?.word) {
+function parameterText(spec,word,readWord=address=>parameterValues.get(address)?.word,firmware=readWord(firmwareAddress)) {
   if (word===undefined) return '—';
+  if(spec?.address===41067 && word===3200){
+    if(firmware>=1263) return '320 с · безперервне гальмування DC';
+    if(firmware==null) return '320 с · значення залежить від ПЗ (1.67)';
+  }
   const form = spec?.displayFormat || spec?.format;
   if (form?.options) return form.options[word] ? word+' · '+form.options[word] : word+' · нерозпізнаний код';
   const quantity = (value,unit='')=>numberText(value)+(unit ? ' '+unit : '');
@@ -1865,7 +1288,7 @@ function parameterFeedback(message,tone='') {
   $('parameterStatus').dataset.tone = tone;
 }
 function selectedParameterGroup(group) {
-  return [...parameterCatalog.values()].filter(spec=>spec.group===group).sort((a,b)=>a.index-b.index);
+  return [...parameterCatalog.values(),...discoveredParameters.values()].filter(spec=>spec.group===group).sort((a,b)=>a.index-b.index);
 }
 function visibleParameters(section) {
   const {group,page} = section;
@@ -2157,8 +1580,8 @@ function finishParameterGroupScan(scan,cancelled) {
   const anchor = visibleParameters(section)[0]?.address;
   let discovered = 0;
   for (const [address,word] of words) {
-    if (!parameterCatalog.has(address)) {
-      addParameter(section.group+'.'+address%1000,'Регістр '+address);
+    if (!parameterCatalog.has(address) && !discoveredParameters.has(address)) {
+      discoverParameter(address);
       discovered++;
     }
     parameterValues.set(address,{word});
@@ -2208,7 +1631,6 @@ function createParameterGroup(group,title) {
   return section;
 }
 function initParameterPanel() {
-  registerParameters();
   initParameterMap();
   parameterGroupTitles.forEach((title,group)=>createParameterGroup(group,title));
   $('driveParameters').addEventListener('toggle',()=>queueParameterRead());
@@ -2237,7 +1659,7 @@ function initParameterPanel() {
     const match = /^([0-6])\.(\d{1,3})$/.exec($('parameterNumber').value.trim());
     if (!match || Number(match[2])===0 || Number(match[2])>255) return parameterFeedback('Введи номер параметра, наприклад 2.110.','bad');
     const group = Number(match[1]), index = Number(match[2]), address = 40000+group*1000+index;
-    if (!parameterCatalog.has(address)) addParameter(group+'.'+index,'Регістр '+address);
+    if (!parameterCatalog.has(address)) discoverParameter(address);
     const section = parameterGroupNodes.get(group);
     section.page = Math.floor(selectedParameterGroup(group).findIndex(spec=>spec.address===address)/parameterPageSize);
     section.details.open = true;
@@ -2252,10 +1674,7 @@ function initParameterPanel() {
   updateParameterControls();
 }
 
-const parameterMapKind = 'mfc710-parameter-map';
-const parameterMapVersion = 1;
 const firmwareAddress = 40051;
-const excludedParameterAddress = 44002; // 4.2 – рівень доступу / код.
 const mapBlockSize = 32;
 let parameterMap = null;
 let parameterMapJob = null;
@@ -2265,42 +1684,6 @@ let parameterMapComparison = null;
 // Read the motor nameplate settings as register words; compare without guessing their scale.
 const motorNameplate = new Map([[41001,'Потужність'],[41002,'Швидкість'],[41003,'Струм'],[41004,'Напруга'],[41005,'Частота']]);
 
-function mapAddressAllowed(address) {
-  if (!Number.isInteger(address) || address===excludedParameterAddress) return false;
-  const group = Math.floor((address-40000)/1000);
-  return group>=1 && group<=6 && address%1000>=1 && address%1000<=255;
-}
-function registerWord(value) {
-  return Number.isInteger(value) && value>=0 && value<=65535;
-}
-function parseParameterMap(json) {
-  const map = JSON.parse(json);
-  if (map?.format!==parameterMapKind || map.version!==parameterMapVersion || map.model!=='MFC710' ||
-      !Array.isArray(map.parameters) || !map.parameters.length || map.parameters.length>1530 ||
-      !(map.firmware===null || registerWord(map.firmware))) {
-    throw new Error('Потрібна карта JSON, створена MFC710 RS Monitor.');
-  }
-  const seen = new Set();
-  const parameters = map.parameters.map(entry=>{
-    const {address,word} = entry || {};
-    if (!mapAddressAllowed(address) || !registerWord(word) || seen.has(address)) {
-      throw new Error('Карта містить недопустимі або повторні адреси чи значення.');
-    }
-    seen.add(address);
-    return {address,word};
-  }).sort((a,b)=>a.address-b.address);
-  const created = typeof map.createdAt==='string' ? Date.parse(map.createdAt) : NaN;
-  return {
-    format:parameterMapKind,version:parameterMapVersion,model:'MFC710',firmware:map.firmware,
-    createdAt:Number.isFinite(created) ? new Date(created).toISOString() : null,
-    slave:Number.isInteger(map.slave) && map.slave>=1 && map.slave<=247 ? map.slave : null,
-    variant:[400,500,690].includes(map.variant) ? map.variant : null,
-    complete:map.complete===true,
-    unavailable:Number.isInteger(map.unavailable) && map.unavailable>=0 && map.unavailable<=1530 ? map.unavailable : null,
-    unread:Number.isInteger(map.unread) && map.unread>=0 && map.unread<=1530 ? map.unread : null,
-    parameters
-  };
-}
 function mapRestoreInput(address,word,readWord) {
   return restoreInput(parameterCatalog.get(address),word,readWord);
 }
@@ -2320,29 +1703,31 @@ function parameterMapFeedback(message,tone='') {
 function updateParameterMapControls() {
   const active = Boolean(parameterMapJob);
   const connected = session?.mode==='real';
-  const available = Boolean(parameterMap?.parameters.length);
+  const available = Boolean(parameterMap);
   $('readParameterMap').disabled = !connected || active || commandBusy || Boolean(parameterGroupScan);
   $('stopParameterMap').hidden = !active;
   $('importParameterMap').disabled = active || commandBusy;
   $('saveParameterMap').disabled = !available;
   $('saveReadableMap').disabled = $('saveWordMap').disabled = !available;
-  $('compareParameterMap').disabled = !available || !connected || active || commandBusy || Boolean(parameterGroupScan);
+  $('compareParameterMap').disabled = !parameterMap?.parameters.length || !connected || active || commandBusy || Boolean(parameterGroupScan);
   $('restoreParameterMap').disabled = !parameterMapComparison?.changes.length || parameterMapComparison.reasons.length>0 ||
     parameterMapComparison.session!==session || !canWriteParameters();
   $('savePartialMap').hidden = !partialParameterMap;
-  $('parameterMapVariant').disabled = active || commandBusy;
+  $('restoreMode').disabled = $('parameterMapVariant').disabled = active || commandBusy;
   if (parameterMap!==describedParameterMap) {
     describedParameterMap = parameterMap;
     const words = parameterWordIndex(parameterMap);
     const writable = parameterMap.parameters.filter(({address,word})=>mapRestoreInput(address,word,id=>words.get(id))!==undefined).length;
-    $('parameterMapInfo').textContent = 'У карті: '+parameterMap.parameters.length+' · мають підтверджений формат запису: '+writable+
+    $('parameterMapInfo').textContent = (parameterMap.origin==='offline'?'Офлайн-карта · ':'Карта ПЧ · ')+'у карті: '+parameterMap.parameters.length+' · мають підтверджений формат запису: '+writable+
       ' · ПЗ (слово 0.51): '+(parameterMap.firmware ?? '—')+' · виконання: '+(parameterMap.variant ? parameterMap.variant+' В' : 'не вказано')+(parameterMap.complete ? '' : ' · неповне зчитування');
   }
 }
 function startParameterMapRead(compare=false) {
   if (session?.mode!=='real' || parameterMapJob || parameterGroupScan || commandBusy || (compare && !parameterMap)) return;
   clearParameterMapComparison();
-  const entries = compare ? parameterMap.parameters :
+  session.device.variant=Number($('parameterMapVariant').value) || null;
+  const full=compare && $('restoreMode').value==='full';
+  const entries = compare && !full ? parameterMap.parameters :
     Array.from({length:1530},(_,i)=>({address:41001+Math.floor(i/255)*1000+i%255})).filter(({address})=>mapAddressAllowed(address));
   if (!entries.length) return parameterMapFeedback('У карті немає підтримуваних параметрів для відновлення.','bad');
   const entryAddresses = new Set(entries.map(item=>item.address));
@@ -2354,7 +1739,7 @@ function startParameterMapRead(compare=false) {
     }
   }
   parameterMapJob = {
-    compare,source:compare ? parameterMap : null,entries,firmware:null,words:new Map(),done:0,unavailable:0,unread:0,
+    compare,full,source:compare ? parameterMap : null,entries,firmware:null,words:new Map(),states:new Map(),done:0,unavailable:0,unread:0,
     blocks:[{first:firmwareAddress,count:1},...[...dependencies].map(first=>({first,count:1,context:true})),...mapReadBlocks([...entryAddresses])],
     slave:Number($('address').value),variant:Number($('parameterMapVariant').value) || null,createdAt:new Date().toISOString()
   };
@@ -2373,16 +1758,20 @@ async function readParameterMapStep(current,transport) {
       if (registerWord(words[0])) job.words.set(first,words[0]);
     } else if (firmware) {
       job.firmware = registerWord(words[0]) ? words[0] : null;
+      current.device.firmware=job.firmware;
       if(current.diagnostics && job.firmware!==null) current.diagnostics.firmware=job.firmware;
     } else {
       for (let i=0;i<count;i++) {
         if (registerWord(words[i])) job.words.set(first+i,words[i]);
-        else job.unread++;
+        else {job.unread++;job.states.set(first+i,'error');}
       }
       job.done+=count;
     }
   } catch (error) {
     if (session!==current || job!==parameterMapJob) return;
+    if (!firmware && !context && !(error.exceptionCode===2 && count>1)) {
+      for(let i=0;i<count;i++) job.states.set(first+i,error.exceptionCode===2?'unavailable':'error');
+    }
     if (error.code==='io') {
       await stopSession(error.message);
       return;
@@ -2408,9 +1797,9 @@ function finishParameterMapJob(job,cancelled) {
     }
     return finishParameterMapComparison(job);
   }
-  if (job.words.size) {
+  if (job.entries.length) {
     const captured = {
-      format:parameterMapKind,version:parameterMapVersion,model:'MFC710',firmware:job.firmware,createdAt:job.createdAt,slave:job.slave,variant:job.variant,
+      format:parameterMapKind,version:2,origin:'device',edits:[],readStates:job.entries.filter(({address})=>!job.words.has(address)).map(({address})=>({address,status:job.states?.get(address) || 'unread'})),model:'MFC710',firmware:job.firmware,createdAt:job.createdAt,slave:job.slave,variant:job.variant,
       complete:!cancelled && job.unread===0 && job.firmware!==null,
       unavailable:job.unavailable,unread:job.unread+(job.entries.length-job.done),
       parameters:[...job.words].sort(([a],[b])=>a-b).map(([address,word])=>({address,word}))
@@ -2433,9 +1822,11 @@ function clearParameterMapComparison() {
   $('parameterCompatibility').textContent = '';
   $('parameterMapDifferences').hidden = true;
   $('parameterMapDiffList').replaceChildren();
+  $('restoreSelection').replaceChildren();
 }
 function finishParameterMapComparison(job) {
   const requests = [], differences = [], matchingPlcWords = [];
+  const full=Boolean(job.full);
   const currentVariant = job.variant;
   const sourceVariant = job.source.variant;
   const reasons = [];
@@ -2443,12 +1834,14 @@ function finishParameterMapComparison(job) {
   const checkedRatings = [];
   const savedWords = parameterWordIndex(job.source);
   const firmwareMatches = job.firmware!==null && job.firmware===job.source.firmware;
+  if(job.source.options!=null && JSON.stringify(job.source.options)!==JSON.stringify(session?.device.options ?? null))
+    reasons.push('Набір опцій вихідної карти не підтверджено для підключеного ПЧ.');
   if (!firmwareMatches) reasons.push('Версія ПЗ відрізняється або не визначена');
   if (sourceVariant && currentVariant && sourceVariant!==currentVariant) reasons.push('Виконання ПЧ за напругою відрізняється');
-  if (!sourceVariant || !currentVariant) warnings.push('Виконання ПЧ не вказане в карті або для підключеного пристрою');
+  if (!sourceVariant || !currentVariant) reasons.push('Виконання ПЧ не вказане в карті або для підключеного пристрою');
   const enabling = savedWords.get(plcEnableAddress)===1 && job.words.get(plcEnableAddress)!==1;
   let unchanged = 0;
-  for (const {address,word} of job.entries) {
+  for (const {address,word} of job.source.parameters) {
     const expected = job.words.get(address);
     const input = mapRestoreInput(address,word,id=>savedWords.get(id));
     const spec = parameterCatalog.get(address);
@@ -2466,21 +1859,30 @@ function finishParameterMapComparison(job) {
       reasons.push(label+' · '+(port?.reason || 'Формат запису не підтверджено.')+' Конфігурацію неможливо відновити перед активацією.');
     }
     if (expected===undefined) continue;
+    if(full && input===undefined) reasons.push(label+' · відмінність без підтвердженого запису');
     if (input!==undefined) requests.push({address,expected,input});
-    const currentValue = parameterText(spec,expected,id=>job.words.get(id));
-    const savedValue = parameterText(spec,word,id=>savedWords.get(id));
+    const currentValue = parameterText(spec,expected,id=>job.words.get(id),job.firmware);
+    const savedValue = parameterText(spec,word,id=>savedWords.get(id),job.source.firmware);
     differences.push(label+' · '+currentValue+' → '+savedValue+(input===undefined ? ' · лише перегляд: '+(port?.reason || 'немає підтримуваного формату запису') : ''));
   }
   for (const [address,name] of motorNameplate) {
-    const saved = job.entries.find(item=>item.address===address)?.word;
+    const saved = savedWords.get(address);
     const current = job.words.get(address);
-    if (saved===undefined || current===undefined) warnings.push(name+': бракує даних двигуна для звірки');
+    if (saved===undefined || current===undefined) (full?reasons:warnings).push(name+': бракує даних двигуна для звірки');
     else if (saved!==current) {
       const spec = parameterCatalog.get(address);
-      warnings.push(name+' двигуна відрізняється (карта '+parameterText(spec,saved)+' / ПЧ '+parameterText(spec,current)+')');
+      reasons.push(name+' двигуна відрізняється (карта '+parameterText(spec,saved)+' / ПЧ '+parameterText(spec,current)+')');
     }
   }
-  if (job.entries.some(({address,word})=>!job.words.has(address) && mapRestoreInput(address,word,id=>savedWords.get(id))!==undefined)) {
+  if(full){
+    const source=job.source;
+    if(!source.complete || source.origin==='offline' || source.parameters.length+source.unavailable!==1529 ||
+       source.unread!==0 || !source.slave || source.slave!==job.slave)
+      reasons.push('Потрібна повна зчитана копія того самого вузла Modbus.');
+    if(job.unread || job.unavailable!==source.unavailable || savedWords.size!==job.words.size ||
+       [...savedWords.keys()].some(address=>!job.words.has(address))) reasons.push('Набір доступних регістрів ПЧ відрізняється або перевірка неповна.');
+  }
+  if (job.source.parameters.some(({address,word})=>!job.words.has(address) && mapRestoreInput(address,word,id=>savedWords.get(id))!==undefined)) {
     reasons.push('Є доступні для запису параметри без поточного значення');
   }
   let changes = [];
@@ -2496,8 +1898,16 @@ function finishParameterMapComparison(job) {
   } catch (error) { reasons.push(error.message); }
   const detail = 'Відмінностей '+differences.length+' · для запису '+changes.length+' · однакових '+unchanged+
     ' · без поточного значення '+(job.unavailable+job.unread)+'.';
-  const compare = {changes,reasons,warnings,detail,session,words:job.words,firmware:job.firmware,checkedRatings};
+  const compare = {changes,full,variant:job.variant,slave:job.slave,requests,matchingPlcWords,savedWords,reasons,warnings,detail,session,words:job.words,firmware:job.firmware,checkedRatings};
   parameterMapComparison = compare;
+  const select=$('restoreSelection');
+  select.replaceChildren();
+  if(!full && !reasons.length) for(const step of changes){
+    const spec=parameterCatalog.get(step.address),label=document.createElement('label'),box=document.createElement('input');
+    box.type='checkbox';box.checked=true;box.value=String(step.address);
+    label.append(box,' '+spec.id+' · '+spec.name);
+    select.append(label);
+  }
   const list = $('parameterMapDiffList');
   list.replaceChildren();
   for (const line of differences) {
@@ -2513,11 +1923,30 @@ function finishParameterMapComparison(job) {
 function reviewParameterMapRestore() {
   const compare = parameterMapComparison;
   if (!compare?.changes.length || compare.reasons.length || compare.session!==session || !canWriteParameters()) return;
-  const changes = compare.changes;
+  let changes=compare.changes;
+  if(!compare.full){
+    const selected=new Set([...$('restoreSelection').querySelectorAll('input:checked')].map(box=>Number(box.value)));
+    if(!selected.size) return parameterMapFeedback('Вибери параметри для перенесення.','bad');
+    try {
+      const omitted=changes.filter(s=>!selected.has(s.address));
+      for(const step of changes.filter(s=>selected.has(s.address))){
+        if(omitted.some(s=>step.guards.some(([id])=>id===s.address) ||
+          (step.address===plcFunctionAddress(parameterCatalog.get(step.address)) && s.address>step.address && s.address<=step.address+3)))
+          throw Error('Вибір пропускає залежний крок ПЛК. Переглянь функцію, порти та 5.144.');
+      }
+      changes=planParameterWrites(parameterCatalog,compare.requests.filter(r=>selected.has(r.address)),id=>compare.words.get(id),compare.matchingPlcWords);
+      for(const step of changes){
+        const port=plcPortContext(parameterCatalog.get(step.address),id=>compare.savedWords.get(id));
+        if(port && !step.guards.some(([id,word])=>id===port.base && word===port.fn)) throw Error('Цільова функція ПЛК відрізняється.');
+      }
+    } catch(error){return parameterMapFeedback(error.message,'bad');}
+  }
   const reminder = 'Звір шильдики ПЧ та двигуна перед підтвердженням запису.';
   confirmParameterWrites(changes,true,[compare.detail,...compare.warnings,reminder].join(' '),compare);
 }
 async function verifyRestoreTarget(transport,compare) {
+  if(Number($('parameterMapVariant').value)!==compare.variant || Number($('address').value)!==compare.slave)
+    throw new RtuError('interlock','Змінився профіль вузла. Порівняй карту повторно.');
   const [firmware] = await transport.read(firmwareAddress,1);
   if (firmware!==compare.firmware) throw new RtuError('interlock','Версія ПЗ змінилася. Порівняй карту повторно.');
   for (const {address,word} of compare.checkedRatings) {
@@ -2525,28 +1954,27 @@ async function verifyRestoreTarget(transport,compare) {
     if (current!==word) throw new RtuError('interlock','Дані двигуна змінилися після порівняння. Порівняй карту повторно.');
   }
 }
+function mapReportRows(map){
+  const words=parameterWordIndex(map);
+  const edits=new Map((map.edits || []).map(e=>[e.address,e.before]));
+  const lookup=id=>words.get(id);
+  return [...mapStates(map)].sort(([a],[b])=>a-b).map(([address,state])=>{
+    const spec=parameterCatalog.get(address),word=state.word,group=Math.floor((address-40000)/1000);
+    return {address,word,group,id:group+'.'+address%1000,name:spec?.name || '',status:stateLabels[state.status],
+      original:edits.get(address)?.word,format:spec?.confirmation || 'raw',value:parameterText(spec,word,lookup,map.firmware),
+      writable:word!==undefined && mapRestoreInput(address,word,lookup)!==undefined};
+  });
+}
 function parameterMapCsv(map) {
-  const words = parameterWordIndex(map);
-  const escape = value=>'"'+String(value ?? '').replaceAll('"','""')+'"';
-  const rows = [
-    ['Модель',map.model],
-    ['Дата зчитування (UTC)',map.createdAt],
-    ['Адреса Modbus',map.slave],
-    ['Виконання ПЧ за шильдиком',map.variant ? map.variant+' В' : ''],
-    ['ПЗ (слово 0.51)',map.firmware],
-    ['Результат зчитування',map.complete ? 'Завершено' : 'Неповне'],
-    ['Відсутні регістри',map.unavailable],
-    ['Не зчитано',map.unread],
-    [],
-    ['Група','Параметр','Регістр','Назва','Значення','Слово Modbus','Відновлення з JSON']
-  ];
-  for (const {address,word} of map.parameters) {
-    const group = Math.floor((address-40000)/1000);
-    const spec = parameterCatalog.get(address);
-    rows.push([group+' · '+parameterGroupTitles[group],group+'.'+address%1000,address,spec?.name || '',
-      parameterText(spec,word,id=>words.get(id)),word,mapRestoreInput(address,word,id=>words.get(id))===undefined ? 'Лише резервна копія' : 'Підтримується']);
-  }
-  return rows.map(row=>row.map(escape).join(';')).join('\r\n')+'\r\n';
+  return csvRows([
+    ['Модель',map.model],['Дата зчитування (UTC)',map.createdAt],['Адреса Modbus',map.slave],
+    ['Виконання ПЧ за шильдиком',map.variant ? map.variant+' В' : ''],['ПЗ (слово 0.51)',map.firmware],
+    ['Результат зчитування',map.complete ? 'Завершено' : 'Неповне'],['Відсутні регістри',map.unavailable],['Не зчитано',map.unread],
+    ['Походження',map.origin==='offline'?'Офлайн-карта':'Зчитування ПЧ'],[],
+    ['Група','Параметр','Регістр','Назва','Значення','Слово Modbus','Відновлення з JSON','Стан','Початкове слово','Формат'],
+    ...mapReportRows(map).map(r=>[r.group+' · '+parameterGroupTitles[r.group],r.id,r.address,r.name,r.value,r.word,
+      r.writable?'Підтримується':'Лише резервна копія',r.status,r.original,r.format])
+  ]);
 }
 function zipUncompressed(parts) {
   const encoder = new TextEncoder();
@@ -2601,7 +2029,6 @@ function zipUncompressed(parts) {
   return [...local,...central,ending];
 }
 function parameterMapDocx(map) {
-  const words = parameterWordIndex(map);
   const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const wordNs = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
   const relationships = 'http://schemas.openxmlformats.org/package/2006/relationships';
@@ -2630,18 +2057,15 @@ function parameterMapDocx(map) {
       '<w:tblGrid>'+grid+'</w:tblGrid>'+row(head,widths,true)+values.map(values=>row(values,widths)).join('')+'</w:tbl>';
   };
   const groups = new Map();
-  for (const {address,word} of map.parameters) {
-    const group = Math.floor((address-40000)/1000);
-    if (!groups.has(group)) groups.set(group,[]);
-    const spec = parameterCatalog.get(address);
-    const value = parameterText(spec,word,id=>words.get(id));
-    groups.get(group).push([group+'.'+address%1000,spec?.name || '—',value,word]);
+  for(const row of mapReportRows(map)){
+    if(!groups.has(row.group)) groups.set(row.group,[]);
+    groups.get(row.group).push([row.id,row.name || '—',row.value,row.word ?? '—',row.status+(row.original===undefined?'':' · було '+row.original)]);
   }
   const timestamp = map.createdAt ? new Intl.DateTimeFormat('uk-UA',{
     timeZone:'UTC',dateStyle:'short',timeStyle:'medium'
   }).format(new Date(map.createdAt))+' UTC' : '—';
   const metadata = [
-    ['Дата й час зчитування',timestamp],['Адреса Modbus',map.slave ?? '—'],
+    ['Походження',map.origin==='offline'?'Офлайн-карта':'Зчитування ПЧ'],['Дата карти',timestamp],['Адреса Modbus',map.slave ?? '—'],
     ['Виконання ПЧ за шильдиком',map.variant ? map.variant+' В' : '—'],
     ['Версія ПЗ (слово 0.51)',map.firmware ?? '—'],
     ['Результат',map.complete ? 'Зчитування завершено' : 'Неповне зчитування'],
@@ -2651,10 +2075,10 @@ function parameterMapDocx(map) {
   const body = [
     paragraph('Карта параметрування TWERD MFC710','Title'),
     table(['Дані зчитування','Значення'],metadata,[3650,5978]),
-    paragraph('У таблицях наведено значення конфігурації, зчитані через Modbus. Для параметрів без підтвердженого масштабу наведено сире слово.'),
+    paragraph('У таблицях наведено значення конфігурації та джерело кожного запису. Для параметрів без підтвердженого масштабу наведено сире слово.'),
     ...[...groups].sort(([a],[b])=>a-b).map(([group,values])=>
       paragraph('Група '+group+' '+parameterGroupTitles[group],'Heading1')+
-      table(['Параметр','Найменування','Зчитане значення','Слово Modbus'],values,[1160,4550,2350,1568]))
+      table(['Параметр','Найменування','Значення','Слово Modbus','Стан'],values,[950,2950,2260,1100,2368]))
   ].join('');
   const style = (id,name,properties,rules,base='Normal')=>
     '<w:style w:type="paragraph" w:styleId="'+id+'"'+(id==='Normal' ? ' w:default="1"' : '')+'>'+
@@ -2691,7 +2115,7 @@ function parameterMapDocx(map) {
 }
 
 function downloadParameterMap(format,map=parameterMap) {
-  if (!map?.parameters.length) return;
+  if (!map) return;
   const time = (map.createdAt || new Date().toISOString()).slice(0,19).replaceAll(':','-');
   const blob = format==='docx' ? parameterMapDocx(map) :
     format==='csv' ? new Blob(['\ufeff',parameterMapCsv(map)],{type:'text/csv;charset=utf-8'}) :
@@ -2699,7 +2123,7 @@ function downloadParameterMap(format,map=parameterMap) {
   const link = document.createElement('a');
   const url = URL.createObjectURL(blob);
   link.href = url;
-  link.download = 'MFC710-parameters-'+time+(map.complete ? '' : '-partial')+'.'+format;
+  link.download = 'MFC710-parameters-'+(map.origin==='offline'?'offline-':'')+time+(map.complete ? '' : '-partial')+'.'+format;
   document.body.append(link);
   link.click();
   link.remove();
@@ -2707,11 +2131,13 @@ function downloadParameterMap(format,map=parameterMap) {
 }
 function initParameterMap() {
   $('parameterMapInfo').textContent = 'JSON – резервна копія. Word – звіт за групами. CSV – таблиця для Excel.';
+  $('restoreMode').addEventListener('change',()=>{clearParameterMapComparison();updateParameterMapControls();});
   $('readParameterMap').addEventListener('click',()=>startParameterMapRead());
   $('compareParameterMap').addEventListener('click',()=>startParameterMapRead(true));
   $('restoreParameterMap').addEventListener('click',reviewParameterMapRestore);
   $('savePartialMap').addEventListener('click',()=>downloadParameterMap('json',partialParameterMap));
   $('parameterMapVariant').addEventListener('change',()=>{
+    if(session) session.device.variant=Number($('parameterMapVariant').value) || null;
     clearParameterMapComparison();
     updateParameterMapControls();
   });
@@ -3179,7 +2605,8 @@ function updateDiagnostics() {
     ' · недоступні адреси '+log.isolation.unavailable.size+' · витіснено подій '+log.events.dropped;
   $('diagnosticLog').textContent=log.events.values().slice(-6).map(e=>
     '#'+e.seq+' '+clock(log.at(e.mono),true)+' · '+e.type+(e.tx ? ' #'+e.tx+' FC'+e.fn+' @'+e.first : '')+
-    ' '+(e.result || e.reason || '')+(e.exceptionCode ? ' ('+e.exceptionCode+')' : '')).join('\n');
+    ' '+(e.result || e.reason || '')+(e.tabWasHidden ? ' · вкладку було приховано' : '')+
+    (e.exceptionCode ? ' ('+e.exceptionCode+')' : '')).join('\n');
 }
 $('diagnosticsPanel').addEventListener('toggle',updateDiagnostics);
 $('diagnosticFrames').addEventListener('change',()=>{if(diagnostics) diagnostics.detail=$('diagnosticFrames').checked;});
@@ -3205,7 +2632,6 @@ function ageReadings() {
     reading.fresh=false;changed=true;
   }
   if(changed) {
-    if(!commandBusy && currentWord(1040)===undefined) $('arm').checked=false;
     updateReadouts();
     if (![...selected.keys()].some(a=>currentWord(a)!==undefined)) status('Дані застаріли','bad','Очікування нового виміру.');
     updateDiagnostics();
@@ -3213,7 +2639,7 @@ function ageReadings() {
 }
 setInterval(ageReadings,500);
 document.addEventListener('visibilitychange',()=>{
-  session?.diagnostics?.event('visibility',{state:document.visibilityState});
+  session?.diagnostics?.visibilityChanged(document.visibilityState);
   ageReadings();
 });
 function exportCsv() {
@@ -3450,6 +2876,13 @@ $('arm').addEventListener('change',() => {
 $('startDrive').addEventListener('click',() => requestCommand('start'));
 $('stopDrive').addEventListener('click',() => requestCommand('stop'));
 $('resetFault').addEventListener('click',() => requestCommand('reset'));
+$('dismissCommandResult').addEventListener('click',()=>commandFeedback(''));
+$('frequency').addEventListener('invalid',event=>{
+  event.preventDefault();
+  const field=event.target;
+  const reason=field.validity.rangeOverflow?'Максимум '+field.max+' '+$('driveUnit').textContent+'.':field.validationMessage;
+  commandFeedback('Завдання '+(field.value || '—')+' відхилено. '+reason,'bad');
+});
 $('frequencyForm').addEventListener('submit',event => {
   event.preventDefault();
   if ($('frequency').reportValidity()) requestCommand('frequency',$('frequency').valueAsNumber*Number($('direction').value));

@@ -26,6 +26,34 @@ function fixture(handler,period=500) {
 }
 function fail(code,exceptionCode) {throw Object.assign(new Error(code),{code,exceptionCode});}
 
+test('Тайм-аут AO й неоднозначний FC03 не скасовують незалежне читання струму',async()=>{
+  const f=fixture();
+  const signals=[40004,40005,40007,40008].map(address=>({address}));
+  const cycle=f.log.begin(500);
+  const plan=()=>[40043,40004,40007].map(first=>({first,count:2}));
+  const transport={read:async(first,count)=>{
+    if(first===40043 || first===40004) fail(first===40043 ? 'timeout' : 'ambiguous');
+    return Array(count).fill(0);
+  }};
+  const {words}=await collectPoll(f.log,cycle,transport,plan,signals,()=>true);
+  cycle.values=words;
+  assert.equal(sampleQuality(cycle,40004).reason,'ambiguous');
+  assert.equal(sampleQuality(cycle,40007).quality,'valid');
+  assert.equal(words.get(40008),0);
+});
+
+test('Діагностика позначає паузу, яка охопила приховану вкладку, навіть після повернення',()=>{
+  const f=fixture(),log=f.log;
+  log.begin(500);
+  log.visibilityChanged('hidden');
+  f.advance(12000);
+  log.visibilityChanged('visible');
+  log.begin(500);
+  f.advance(2000);
+  log.begin(500);
+  assert.deepEqual(log.events.values().filter(e=>e.type==='poll-gap').map(e=>e.tabWasHidden),[true,false]);
+});
+
 test('Цикл із нулями має окремі часи RX, сирі слова й номери транзакцій',async()=>{
   const {log,run}=fixture();
   const point=await run();

@@ -63,8 +63,25 @@ function inspectResponse(bytes,request) {
   }
   return {sawCrc,sawFormat};
 }
-const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
-const rtuSilence = baud => Math.max(4,Math.ceil(3.5*11*1000/baud));
+function pageTimer(callback,ms) {
+  const id=setTimeout(callback,ms);
+  return ()=>clearTimeout(id);
+}
+function rtuSilence(baud) {
+  // У повторній серії при 9600 всі тайм-аути тренду виникли після паузи до 5 мс.
+  return Math.max(baud===9600 ? 8 : 4,Math.ceil(3.5*11*1000/baud));
+}
+// Worker лише будить сторінку. Порт, перевірка тиші й усі транзакції залишаються в SerialRtu.
+const serialTimerScript = `
+const timers = new Map();
+self.onmessage = ({data:[id,ms]}) => {
+  clearTimeout(timers.get(id));
+  timers.delete(id);
+  if (ms!==undefined) timers.set(id,setTimeout(()=>{
+    timers.delete(id);
+    self.postMessage(id);
+  },ms));
+};`;
 class SerialRtu {
   constructor(port,unit,baud,onLost,canWriteParameter=()=>false) {
     this.port = port;
@@ -75,10 +92,49 @@ class SerialRtu {
     this.lastRx = -Infinity;
     this.nextTx = 0;
     this.unresolvedReads = new Set();
+    this.backgroundTimers = new Map();
     this.active = true;
     this.reader = port.readable.getReader();
     this.writer = port.writable.getWriter();
     this.readTask = this.receive();
+  }
+  backgroundTimerWorker() {
+    if (!globalThis.document?.hidden || typeof Worker==='undefined') return null;
+    if (this.timerWorker!==undefined) return this.timerWorker;
+    let url;
+    try {
+      url=URL.createObjectURL(new Blob([serialTimerScript],{type:'text/javascript'}));
+      const worker=new Worker(url);
+      worker.onmessage=({data:id})=>this.backgroundTimers.get(id)?.();
+      worker.onerror=()=>{
+        worker.terminate();
+        this.timerWorker=null;
+      };
+      this.timerWorker=worker;
+    } catch {
+      this.timerWorker=null;
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+    }
+    return this.timerWorker;
+  }
+  scheduleTimer(callback,ms) {
+    const worker=this.backgroundTimerWorker();
+    if (!worker) return pageTimer(callback,ms);
+    // Таймер сторінки страхує відмову Worker. Обидва шляхи мають одне завершення.
+    const finish=()=>{
+      if (!this.backgroundTimers.has(id)) return;
+      cancel();
+      callback();
+    };
+    const id=setTimeout(finish,ms);
+    const cancel=()=>{
+      clearTimeout(id);
+      if (this.backgroundTimers.delete(id) && this.timerWorker===worker) worker.postMessage([id]);
+    };
+    this.backgroundTimers.set(id,finish);
+    worker.postMessage([id,ms]);
+    return cancel;
   }
   async receive() {
     let reason = 'COM-порт від’єднано';
@@ -132,7 +188,7 @@ class SerialRtu {
     const pending = this.pending;
     if (!pending) return;
     this.pending = null;
-    clearTimeout(pending.timer);
+    pending.cancelTimer();
     if (pending.tx) {
       this.diagnostics.endTx(pending.tx,error);
       const offset=40051-pending.tx.first;
@@ -169,7 +225,7 @@ class SerialRtu {
       while (this.active && wait>0) {
         const remaining=deadline-performance.now();
         if (remaining<=0) throw new RtuError('budget','Вичерпано час діагностичного читання');
-        await delay(Math.min(wait,remaining));
+        await new Promise(resolve=>this.scheduleTimer(resolve,Math.min(wait,remaining)));
         wait = Math.max(this.nextTx,this.lastRx+this.silence)-performance.now();
       }
       if (!this.active) throw new RtuError('closed','COM-порт закрито');
@@ -183,7 +239,7 @@ class SerialRtu {
         pending.tx=log?.startTx(this.unit,frame[1],frame[2]*256+frame[3],frame[1]===6 ? 1 : count);
         log?.frame('TX',frame,pending.tx?.tx);
         this.pending = pending;
-        pending.timer = setTimeout(() => {
+        pending.cancelTimer = this.scheduleTimer(() => {
           // Відкинь пізні кадри перед наступним запитом, бо FC03 не повертає адресу регістра.
           this.nextTx = performance.now()+timeout;
           if (frame[1]===3) this.unresolvedReads.add(count);
@@ -205,6 +261,9 @@ class SerialRtu {
     if (!this.active) return;
     this.active = false;
     this.settle(new RtuError('closed','COM-порт закрито'));
+    this.timerWorker?.terminate();
+    this.timerWorker=null;
+    for (const wake of this.backgroundTimers.values()) wake();
     await this.reader.cancel().catch(() => {});
     await this.readTask;
     await this.writer.abort().catch(() => {});

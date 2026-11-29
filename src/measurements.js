@@ -60,6 +60,11 @@ class SessionDiagnostics {
     }
     this.clockOffset=offset;
   }
+  visibilityChanged(state) {
+    this.hidden=state==='hidden';
+    if (this.hidden) this.hiddenSincePoll=true;
+    this.event('visibility',{state});
+  }
   begin(period) {
     this.checkClock();
     this.cycle++;
@@ -68,8 +73,9 @@ class SessionDiagnostics {
     const interval=this.previousStart===undefined ? null : start-this.previousStart;
     this.previousStart=start;
     if (cadenceGap(interval,period)) {
-      this.event('poll-gap',{interval,period,activity:this.activity || 'undetermined'});
+      this.event('poll-gap',{interval,period,activity:this.activity || 'undetermined',tabWasHidden:Boolean(this.hiddenSincePoll)});
     }
+    this.hiddenSincePoll=this.hidden;
     this.activity=null;
     return {cycle:this.cycle,start,period,interval,generation:this.generation,blocks:[]};
   }
@@ -131,7 +137,7 @@ class RegisterIsolation {
 }
 
 // Спершу всі штатні блоки. Розбір винятку 02 продовжується з наступного циклу.
-async function collectPoll(log,cycle,transport,makePlan,signals,active) {
+async function collectPoll(log,cycle,transport,makePlan,signals,active,priorityPending=()=>false) {
   const isolation=log.isolation, words=new Map();
   log.inFlight={cycle,signals,words};
   const queued=isolation.pending.length;
@@ -158,7 +164,8 @@ async function collectPoll(log,cycle,transport,makePlan,signals,active) {
         if(count===1 && !isolation.unavailable.has(first)) log.counters.unavailable++;
         isolation.fail(first,count);
       } else if (phase==='isolate') isolation.pending.push(range);
-      misses=error.code==='exception' ? 0 : misses+1;
+      // Отримано кадр з коректним CRC. Його слова неоднозначні, але це не другий тайм-аут.
+      misses=error.code==='exception' || error.code==='ambiguous' ? 0 : misses+1;
     } else {
       misses=0;
       block.words=Array.from(values).slice(0,count);
@@ -178,13 +185,14 @@ async function collectPoll(log,cycle,transport,makePlan,signals,active) {
   if (!log.probe && active() && !ioError) {
     planned=makePlan([...words.keys()]);
     for (const range of isolation.plan(planned)) {
+      if(priorityPending()){stopped='priority-command';break;}
       if (!active() || ioError || misses>=2) break;
       await read(range,'poll');
     }
     if (misses>=2) stopped='consecutive-errors';
     const allowance=Math.min(120,Math.max(30,cycle.period*.2));
     const deadline=Math.min(cycle.start+cycle.period,log.now()+allowance);
-    for (let i=0;i<Math.min(2,queued) && active() && !ioError && misses===0;i++) {
+    for (let i=0;i<Math.min(2,queued) && !priorityPending() && active() && !ioError && misses===0;i++) {
       const left=Math.floor(deadline-log.now());
       if (left<15) break;
       const range=isolation.pending.shift();

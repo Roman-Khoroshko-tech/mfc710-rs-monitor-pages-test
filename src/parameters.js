@@ -129,16 +129,15 @@ async function verifyWords(expectedWords,read) {
   }
 }
 
-async function executeParameterPlan(steps,{read,execute,permitted,verifyTarget,onProgress}) {
+async function executeParameterPlan(steps,{read,execute,permitted,verifyTarget,onProgress,checkpoint}) {
   const results = steps.map(step=>({address:step.address,status:'pending'}));
   let index = -1;
   let sent = false;
   let failure;
   const check = () => { if (!permitted()) throw new Error('Виконання зупинено або дозвіл скасовано.'); };
-  const guardedRead = address => { check(); return read(address); };
+  const guardedRead = async address => { check(); await checkpoint?.(); check(); return read(address); };
   try {
     check();
-    if (verifyTarget) await verifyTarget();
     // Спочатку перевірити весь знімок. Заплановані нові значення з’являться між кроками.
     const planned = new Set(steps.map(step=>step.address));
     for (const [i,step] of steps.entries()) {
@@ -148,6 +147,10 @@ async function executeParameterPlan(steps,{read,execute,permitted,verifyTarget,o
     for (const [i,step] of steps.entries()) {
       index = i;
       sent = false;
+      check();
+      await checkpoint?.();
+      check();
+      if (verifyTarget) await verifyTarget();
       check();
       onProgress?.(i);
       await execute(step,()=>{ check(); sent=true; });
@@ -163,6 +166,6 @@ async function executeParameterPlan(steps,{read,execute,permitted,verifyTarget,o
 }
 
 if (typeof module!=='undefined') module.exports = {
-  signed,physicalWord,minimumReferenceFrequency,plcPortContext,encodeParameter,restoreInput,
+  plcFunctions,lastWritablePlcFunction,signed,physicalWord,minimumReferenceFrequency,plcPortContext,encodeParameter,restoreInput,
   planParameterWrites,executeParameterPlan,verifyWords
 };

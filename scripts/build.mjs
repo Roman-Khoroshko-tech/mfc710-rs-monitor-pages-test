@@ -13,6 +13,9 @@ function buildHtml() {
     ['<!-- INLINE_RTU -->\n', 'src/rtu.js'],
     ['<!-- INLINE_MEASUREMENTS -->\n', 'src/measurements.js'],
     ['<!-- INLINE_PARAMETERS -->\n', 'src/parameters.js'],
+    ['<!-- INLINE_CATALOG -->\n', 'src/catalog.js'],
+    ['<!-- INLINE_MAPS -->\n', 'src/maps.js'],
+    ['<!-- INLINE_OFFLINE -->\n', 'src/offline.js'],
     ['<!-- INLINE_JS -->\n', 'src/app.js'],
   ]);
   const template = readSource('src/index.html');
@@ -21,7 +24,7 @@ function buildHtml() {
       throw new Error(`У src/index.html має бути рівно один маркер ${marker.trim()}.`);
     }
   }
-  return template.replace(/<!-- INLINE_(?:CSS|RTU|MEASUREMENTS|PARAMETERS|JS) -->\n/g, marker => readSource(sources.get(marker)));
+  return template.replace(/<!-- INLINE_(?:CSS|RTU|MEASUREMENTS|PARAMETERS|CATALOG|MAPS|OFFLINE|JS) -->\n/g, marker => readSource(sources.get(marker)));
 }
 
 try {
