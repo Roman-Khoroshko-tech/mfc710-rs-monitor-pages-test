@@ -98,7 +98,7 @@ let source = null;
 let sessionMode = null;
 let lastGood = null;
 let diagnostics = null;
-const diagnosticsVersion='0.1.0-beta.8';
+const diagnosticsVersion='0.1.0-beta.9';
 let displayProfile;
 function readingIsFresh(address,reading) {
   const planned=reading?.period ?? session?.period ?? 500;
@@ -233,8 +233,7 @@ function updateControls() {
   forcedInputNodes.forEach(node=>{ node.disabled = !session?.inputSelectionReady || commandBusy; });
   $('applyInputs').disabled = !canTestInputs || !session.inputSelectionReady;
   $('restoreInputs').disabled = !canTestInputs || !(diForce&0x8000);
-  $('demoFault').hidden = session?.mode!=='demo';
-  $('demoFault').disabled = commandBusy;
+  $('demoFault').disabled = session?.mode!=='demo' || commandBusy;
   const reference = currentWord(2001);
   $('commandContext').textContent = !session ? 'Підключи ПЧ або запусти демо.' : !healthy ? (rsPermission===0 ? 'Керування RS заборонено ПЧ (PCH.040 = 0).' :
       $('arm').checked ? 'Команди призупинено до отримання свіжих даних ПЧ.' : 'Очікування свіжих даних і дозволу RS (PCH.040).') :
@@ -297,9 +296,10 @@ function updateReadouts() {
     const unit = physicalDisplayUnit(signal);
     const value = displayValue(signal,reading?.value);
     const stale=Boolean(reading && !readingIsFresh(address,reading));
-    signal.output.textContent = Number.isFinite(value) ? numberText(value)+(unit ? ' '+unit : '') : '—';
+    const text=Number.isFinite(value) ? numberText(value)+(unit ? ' '+unit : '') : '—';
+    signal.output.textContent = text;
     signal.output.dataset.stale = String(stale);
-    signal.output.title = stale ? 'Застарілі дані від '+clock(reading.time) : signal.meta.textContent;
+    signal.output.title = text+' · '+(stale ? 'Застарілі дані від '+clock(reading.time) : signal.meta.textContent);
   }
   $('retention').textContent = trimmed ? 'Збережено останні 12 000 циклів. CSV містить доступну історію сеансу.' :
     'Історія поточного сеансу зберігається в пам’яті вкладки.';
@@ -583,7 +583,6 @@ function newSession(mode,log=mode==='real' ? createSerialDiagnostics() : null) {
   resetParameterValues();
   demonstration = mode==='demo' ? {manual:false,running:false,fault:false,frequency:30,output:0,channel:1,pid:60,block:0,force:0,inputs:0} : null;
   $('arm').checked = false;
-  commandFeedback('');
   lastGood = null;
   latest.clear();
   history.length=0;
@@ -698,7 +697,7 @@ function updatePollUI() {
   const manual = $('pollMode').value==='manual';
   const field = $('period');
   const {min,max} = manualPollBounds(configuration);
-  $('manualPoll').hidden = field.disabled = !manual;
+  field.disabled = !manual;
   field.min = min;
   field.max = max;
   if (document.activeElement!==field || !manual) field.value = normalizeManualPeriod(preferredManualPeriod,{min,max});
@@ -881,9 +880,12 @@ function demoWords(elapsed,signals) {
   return words;
 }
 function commandFeedback(message,tone='') {
-  $('dismissCommandResult').hidden = !message;
-  $('commandResult').textContent = message;
-  $('commandResult').dataset.tone = tone;
+  const result=$('commandResult');
+  if (result.textContent!==message) {
+    result.textContent=message;
+    result.scrollTop=0;
+  }
+  result.dataset.tone=tone;
 }
 function waitForPoll(ms) {
   if (ms<=0 || queuedCommand) return Promise.resolve();
@@ -1100,7 +1102,6 @@ function showPlanOutcome(command,results,failure) {
     item.textContent = parameterCatalog.get(address).id+' · '+step.expected+' → '+step.word+' · '+label[status];
     return item;
   }));
-  $('parameterOutcomePanel').hidden = false;
   const count = results.filter(row=>row.status==='confirmed').length;
   parameterFeedback('Підтверджено '+count+' із '+results.length+'. '+(failure?.message || 'План виконано.'),failure ? 'bad' : 'good');
 }
@@ -1374,12 +1375,11 @@ function updateParameterControls() {
     read.disabled = !canRead;
     scan.disabled = !canRead || Boolean(parameterGroupScan || parameterMapJob);
   }
-  $('stopParameterScan').hidden = !parameterGroupScan;
+  $('stopParameterScan').disabled = !parameterGroupScan;
   const writable = canWriteParameters();
   $('writeAllParameters').disabled = !writable || !parameterDrafts.size;
   updateParameterMapControls();
-  $('cancelParameterBatch').hidden = !parameterBatchActive;
-  $('cancelParameterBatch').disabled = parameterBatchCancelled;
+  $('cancelParameterBatch').disabled = !parameterBatchActive || parameterBatchCancelled;
   $('parameterDraftCount').textContent = parameterDrafts.size ? 'Змінено: '+parameterDrafts.size : '';
   for (const [address,{spec,input,button,note}] of parameterRowNodes) {
     if (!input) continue;
@@ -1403,6 +1403,7 @@ function refreshParameterRows() {
 }
 function renderParameters(section) {
   const {body,group,page,previous,next,pageLabel} = section;
+  section.pendingScanPage = undefined;
   section.rendered = true;
   body.replaceChildren();
   for (const [address,{spec}] of parameterRowNodes) if (spec.group===group) parameterRowNodes.delete(address);
@@ -1410,7 +1411,9 @@ function renderParameters(section) {
     const row = body.insertRow();
     row.insertCell().textContent = spec.id;
     row.insertCell().textContent = spec.name;
-    const value = row.insertCell();
+    const value = document.createElement('span');
+    value.className='readout-slot parameter-value';
+    row.insertCell().append(value);
     const edit = row.insertCell();
     const actions = row.insertCell();
     let input,button,note;
@@ -1437,6 +1440,7 @@ function renderParameters(section) {
       edit.append(input);
       if (spec.group===6) {
         note = document.createElement('small');
+        note.className='readout-slot parameter-note';
         edit.append(note);
       }
       button = document.createElement('button');
@@ -1654,10 +1658,19 @@ function finishParameterGroupScan(scan,cancelled) {
   for (const [address,error] of failed) {
     if (parameterCatalog.has(address)) parameterValues.set(address,{error});
   }
-  if (anchor!==undefined) {
-    section.page = Math.floor(selectedParameterGroup(section.group).findIndex(spec=>spec.address===anchor)/parameterPageSize);
+  if (discovered || !section.rendered) {
+    const page=anchor===undefined ? section.page :
+      Math.floor(selectedParameterGroup(section.group).findIndex(spec=>spec.address===anchor)/parameterPageSize);
+    if (section.body.contains(document.activeElement)) {
+      section.pendingScanPage=page;
+      refreshParameterRows();
+    } else {
+      section.page=page;
+      renderParameters(section);
+    }
+  } else {
+    refreshParameterRows();
   }
-  renderParameters(section);
   groupScanFeedback('Група '+section.group+' · '+(cancelled ? 'зупинено' : 'перевірку завершено')+
     ' · перевірено '+done+' із 255 · доступні '+words.size+' · додано '+discovered+
     ' · недоступні '+unavailable+' · помилки обміну '+errors+'.',errors ? 'bad' : 'good');
@@ -1677,6 +1690,11 @@ function createParameterGroup(group,title) {
   contents.querySelector('.parameter-table').setAttribute('aria-label','Параметри групи '+group);
   const [read,scan,previous,next] = contents.querySelectorAll('button');
   const section = {group,details,read,scan,previous,next,body:contents.querySelector('tbody'),pageLabel:contents.querySelector('small'),page:0};
+  section.body.addEventListener('focusout',event=>{
+    if (section.pendingScanPage===undefined || section.body.contains(event.relatedTarget)) return;
+    section.page=section.pendingScanPage;
+    renderParameters(section);
+  });
   parameterGroupNodes.set(group,section);
   details.append(contents);
   $('parameterGroups').append(details);
@@ -1731,7 +1749,7 @@ function initParameterPanel() {
     renderParameters(section);
     if (session?.mode==='real') pendingParameterAddress = address;
     queueParameterRead([address]);
-    const row = parameterRowNodes.get(address).value.parentElement;
+    const row = parameterRowNodes.get(address).value.closest('tr');
     row.tabIndex = -1;
     row.focus();
     row.scrollIntoView({block:'nearest'});
@@ -1770,18 +1788,17 @@ function updateParameterMapControls() {
   const connected = session?.mode==='real';
   const available = Boolean(parameterMap);
   $('readParameterMap').disabled = !connected || active || commandBusy || Boolean(parameterGroupScan);
-  $('stopParameterMap').hidden = !active;
+  $('stopParameterMap').disabled = !active;
   $('importParameterMap').disabled = active || commandBusy;
   $('saveParameterMap').disabled = !available;
   $('saveReadableMap').disabled = $('saveWordMap').disabled = !available;
   $('compareParameterMap').disabled = !parameterMap?.parameters.length || !connected || active || commandBusy || Boolean(parameterGroupScan);
   $('restoreParameterMap').disabled = !parameterMapComparison?.changes.length || parameterMapComparison.reasons.length>0 ||
     parameterMapComparison.session!==session || !canWriteParameters();
-  $('savePartialMap').hidden = !partialParameterMap;
+  $('savePartialMap').disabled = !partialParameterMap;
   $('restoreMode').disabled = $('parameterMapVariant').disabled = active || commandBusy;
   if (parameterMap!==describedParameterMap) {
     describedParameterMap = parameterMap;
-    $('parameterMapPreview').hidden=!available;
     renderParameterMapPreview();
     const words = parameterWordIndex(parameterMap);
     const writable = parameterMap.parameters.filter(({address,word})=>mapRestoreInput(address,word,id=>words.get(id))!==undefined).length;
@@ -1887,7 +1904,6 @@ function finishParameterMapJob(job,cancelled) {
 function clearParameterMapComparison() {
   parameterMapComparison = null;
   $('parameterCompatibility').textContent = '';
-  $('parameterMapDifferences').hidden = true;
   $('parameterMapDiffList').replaceChildren();
   $('restoreSelection').replaceChildren();
 }
@@ -1982,7 +1998,6 @@ function finishParameterMapComparison(job) {
     item.textContent = line;
     list.append(item);
   }
-  $('parameterMapDifferences').hidden = !differences.length;
   $('parameterCompatibility').textContent = [...reasons,...warnings].join('. ');
   parameterMapFeedback(detail,reasons.length ? 'bad' : 'good');
   updateParameterMapControls();
@@ -2329,7 +2344,7 @@ function createTrendNavigation(panel,windowSize,position,getBounds,paint) {
     const bounds = getBounds();
     canvas.classList.toggle('trend-navigable',Boolean(bounds && bounds.end-bounds.start>1000));
     if (!bounds) {
-      position.hidden = true;
+      position.disabled = true;
       return;
     }
     const {start,end} = bounds;
@@ -2337,7 +2352,7 @@ function createTrendNavigation(panel,windowSize,position,getBounds,paint) {
     const duration = Math.min(span,customDuration ?? (Number(windowSize.value)*1000 || span));
     const right = Math.min(end,Math.max(start+duration,rightEdge ?? end));
     const showPosition = duration<end-start;
-    if (position.hidden===showPosition) position.hidden = !showPosition;
+    if (position.disabled===showPosition) position.disabled = !showPosition;
     if (showPosition) {
       if (Number(position.min)!==duration) position.min = duration;
       if (Number(position.max)!==end-start) position.max = end-start;
@@ -2380,7 +2395,7 @@ function createTrendNavigation(panel,windowSize,position,getBounds,paint) {
   canvas.addEventListener('pointerdown',event => {
     const current = range();
     const view = panel.view;
-    if (event.button!==0 || !event.isPrimary || !current || !view || position.hidden ||
+    if (event.button!==0 || !event.isPrimary || !current || !view || position.disabled ||
       event.offsetX<view.origin || event.offsetX>view.end) return;
     drag = {id:event.pointerId,x:event.clientX,right:current.right,msPerPixel:current.duration/(view.end-view.origin)};
     canvas.setPointerCapture(event.pointerId);
@@ -2962,7 +2977,6 @@ $('arm').addEventListener('change',() => {
 $('startDrive').addEventListener('click',() => requestCommand('start'));
 $('stopDrive').addEventListener('click',() => requestCommand('stop'));
 $('resetFault').addEventListener('click',() => requestCommand('reset'));
-$('dismissCommandResult').addEventListener('click',()=>commandFeedback(''));
 $('frequency').addEventListener('invalid',event=>{
   event.preventDefault();
   const field=event.target;

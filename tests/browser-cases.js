@@ -416,6 +416,104 @@
       equal(positions(),before);
     } finally {await stopSession();}
   });
+  await test('UX-002 · геометрія під час аварії, пропуску, довгих повідомлень та зростання історії',async()=>{
+    await stopSession();
+    const current=newSession('demo'),signals=[...selected.values()],now=Date.now();
+    const diagnosticsPanel=$('diagnosticsPanel'),advanced=document.querySelector('.advanced-controls');
+    const parameters=$('driveParameters'),map=$('parameterMapInfo').closest('details');
+    const panels=[diagnosticsPanel,advanced,parameters,map,$('forcePanel'),$('mapComparison')];
+    panels.forEach(panel=>{panel.open=true;});
+    const geometry=()=>{
+      const controls=['disconnect','status','detail','diagnosticHealth','diagnosticStats','diagnosticLog','chartTitle','pollActual',
+        'manualPoll','liveTrendPosition','charts','frequency','commandResult','stateTitle','faultRow','warningRow','switchChannel',
+        'inputsTitle','analogInputs','analogOutputs','retention','forcePanel','forceState','driveParameters','parameterScanStatus',
+        'stopParameterScan','stopParameterMap','savePartialMap','parameterMapPreview','mapComparison','chooseCompareB','compareSummary'];
+      const nodes=[...controls.map($),...document.querySelectorAll('.signal-reading'),document.querySelector('#charts canvas')];
+      return Object.fromEntries(nodes.map((node,i)=>[node?.id || i,node ?
+        [...['x','y','width','height'].map(key=>Math.round(node.getBoundingClientRect()[key]*10)/10)] : null]));
+    };
+    try {
+      $('window').value='5';
+      record(now,demoWords(0,signals),signals);
+      paintPlots();
+      const field=$('frequency');field.focus({preventScroll:true});field.value='23.7';
+      const base=geometry();
+      equal(document.body.scrollWidth<=document.documentElement.clientWidth,true);
+      const words=demoWords(2,signals);
+      for(const [address,word] of [[1063,1],[1065,1],[1206,5],[1207,23],[2004,0xfdff],[1134,65535],[40004,-10000]]) words.set(address,word);
+      record(now+6000,words,signals);
+      status('Перевірка підключення до послідовного порту','','Подробиці '.repeat(40));
+      commandFeedback('Непідтверджений результат. '.repeat(25),'bad');
+      parameterFeedback('Результат '.repeat(30),'bad');
+      groupScanFeedback('Результат перевірки '.repeat(30),'bad');
+      parameterMapFeedback('Результат зчитування '.repeat(30),'bad');
+      $('diagnosticHealth').textContent='Стан зв’язку '.repeat(30);
+      $('diagnosticStats').textContent='Статистика '.repeat(30);
+      $('diagnosticLog').textContent='TX @2006\n'.repeat(30);
+      paintPlots();
+      const changed=geometry();
+      for (const id of Object.keys(base)) equal([id,changed[id]],[id,base[id]]);
+      record(now+7000,new Map(),signals);
+      equal([document.activeElement.id,field.value],['frequency','23.7']);
+      equal($('setFrequency').disabled,true);
+      await stopSession();
+      equal(geometry().disconnect.slice(0,3),base.disconnect.slice(0,3));
+    } finally {
+      panels.forEach(panel=>{panel.open=false;});
+      $('window').value='60';
+      if (current===session) await stopSession();
+    }
+  });
+  await test('UX-002 · завершення сканування групи зберігає фокус, каретку й чернетку',async()=>{
+    const drive=fakeDrive([[42011,10]]);
+    armDrive(drive);
+    const section=parameterGroupNodes.get(2),panel=$('driveParameters');
+    const previousPage=section.page;
+    try {
+      panel.open=section.details.open=true;
+      section.page=Math.floor(selectedParameterGroup(2).findIndex(spec=>spec.address===42011)/parameterPageSize);
+      renderParameters(section);
+      const {input}=parameterRowNodes.get(42011);
+      input.value='12,3';
+      input.dispatchEvent(new Event('input'));
+      input.focus();input.setSelectionRange(2,2);
+      finishParameterGroupScan({section,words:new Map([[42255,1],[42011,20]]),failed:new Map(),done:2,errors:0,unavailable:0},false);
+      equal([document.activeElement===input,input.value,input.selectionStart,parameterDrafts.get(42011)],[true,'12,3',2,'12,3']);
+      equal($('writeAllParameters').disabled,false);
+      $('parameterNumber').focus({preventScroll:true});
+      equal(section.pendingScanPage,undefined);
+      equal(parameterRowNodes.get(42011).input.value,'12,3');
+      equal(drive.writes,[]);
+    } finally {
+      discoveredParameters.delete(42255);
+      section.page=previousPage;
+      panel.open=section.details.open=false;
+      await stopSession();
+    }
+  });
+  await test('UX-002 · опитування залишає ручний інтервал у полі до підтвердження',async()=>{
+    const drive=fakeDrive(),current=armDrive(drive);
+    const mode=$('pollMode'),field=$('period'),previousPeriod=preferredManualPeriod;
+    try {
+      mode.value='manual';
+      mode.dispatchEvent(new Event('change'));
+      field.focus({preventScroll:true});
+      const draft=Math.max(Number(field.min)+25,previousPeriod+25);
+      field.value=draft;
+      for(let i=0;i<3;i++){
+        drive.words.set(1065,i%2);
+        await pollOnce(current,drive);
+        equal([document.activeElement===field,field.valueAsNumber,preferredManualPeriod],[true,draft,previousPeriod]);
+      }
+      field.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
+      equal(preferredManualPeriod,draft);
+      equal(drive.writes,[]);
+    } finally {
+      mode.value='auto';
+      preferredManualPeriod=previousPeriod;
+      await stopSession();
+    }
+  });
   await test('Каталог 668 параметрів і контроль інших знакових форматів',()=>{
     equal(range(0,6).map(group=>selectedParameterGroup(group).length),[61,84,81,71,74,105,192]);
     equal(catalog.length,512);
@@ -587,7 +685,7 @@
     equal(drive.writes,[]);
     equal($('parameterOutcome').firstChild.textContent.includes('Відхилено'),true);
   });
-  await test('BUG-001 · причина відхилення 55 Гц залишається після опитування',async()=>{
+  await test('BUG-001/009 · повідомлення про 55 Гц зберігається до наступного повідомлення',async()=>{
     await stopSession();
     const current=newSession('demo'),signals=[...selected.values()];
     record(Date.now(),demoWords(0,signals),signals);
@@ -605,7 +703,12 @@
     $('arm').click();
     equal($('commandResult').textContent,reason);
     equal(queuedCommand,null);
-    $('dismissCommandResult').click();equal($('commandResult').textContent,'');
+    equal($('dismissCommandResult'),null);
+    await stopSession();
+    newSession('demo');
+    equal($('commandResult').textContent,reason);
+    commandFeedback('Нове повідомлення','good');
+    equal($('commandResult').textContent,'Нове повідомлення');
     await stopSession();
   });
   await test('Демо зберігає від’ємну уставку RS, коли вихідна частота дорівнює нулю',async()=>{

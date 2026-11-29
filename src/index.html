@@ -28,14 +28,14 @@
       <button id="demo" type="button">Демо</button>
     </div>
     <div class="health">
-      <span id="status" class="status" role="status">Відключено</span>
+      <span id="status" class="status readout-slot" role="status">Відключено</span>
       <small id="last" class="last">Останнє оновлення –</small>
     </div>
-    <div id="detail" class="notice muted"></div>
+    <div id="detail" class="notice muted readout-slot"></div>
     <details id="diagnosticsPanel">
       <summary>Діагностика RS-485</summary>
-      <p id="diagnosticHealth" class="hint">Очікування сеансу RS-485.</p>
-      <p id="diagnosticStats" class="hint"></p>
+      <p id="diagnosticHealth" class="hint readout-slot">Очікування сеансу RS-485.</p>
+      <p id="diagnosticStats" class="hint readout-slot"></p>
       <div class="row">
         <label><input id="diagnosticFrames" type="checkbox"> Записувати байти TX/RX</label>
         <button type="button" id="diagnosticRetry" disabled>Повторно перевірити адреси</button>
@@ -74,14 +74,14 @@
           <input id="trendFileInput" type="file" accept=".csv,.json,text/csv,application/json" hidden>
         </div>
       </div>
-      <p id="trendFileError" class="hint" role="status"></p>
+      <p id="trendFileError" class="hint readout-slot" role="status"></p>
       <section class="poll-panel" aria-labelledby="pollTitle">
         <h3 id="pollTitle">Оновлення даних</h3>
         <div class="row">
           <label>
             <select id="pollMode" aria-label="Режим оновлення"><option value="auto">Автоматично</option><option value="manual">Вручну</option></select>
           </label>
-          <label id="manualPoll" hidden>Інтервал, мс
+          <label id="manualPoll">Інтервал, мс
             <input id="period" type="number" value="500" step="1" aria-describedby="pollMinimum"
               inputmode="numeric" disabled>
           </label>
@@ -89,10 +89,10 @@
         <small id="pollMinimum" class="hint"></small>
         <output id="pollActual" class="hint">Фактичний інтервал – —</output>
       </section>
-      <input id="liveTrendPosition" class="trend-position" type="range" step="1" aria-label="Положення в історії трендів" hidden>
+      <input id="liveTrendPosition" class="trend-position" type="range" min="0" max="0" value="0" step="1" aria-label="Положення в історії трендів" disabled>
       <div id="charts" class="charts"></div>
       <div id="signals" class="signals" aria-label="Вибрані сигнали"></div>
-    <p id="retention" class="hint">Історія поточного сеансу зберігається в пам’яті вкладки.</p>
+    <p id="retention" class="hint readout-slot">Історія поточного сеансу зберігається в пам’яті вкладки.</p>
     </section>
     <aside class="panel commands operator-panel" aria-labelledby="controlsTitle">
       <h2 id="controlsTitle">Керування ПЧ</h2>
@@ -106,23 +106,22 @@
         <button id="startDrive" class="primary" type="button" disabled><span aria-hidden="true">▶</span> Пуск</button>
         <button id="stopDrive" class="danger" type="button" disabled><span aria-hidden="true">■</span> Стоп</button>
       </div>
-      <p id="stopContext" class="hint"></p>
-      <div class="muted command-note"><output id="rsReference"></output><div id="commandContext"></div></div>
-      <button type="button" hidden id="dismissCommandResult">Закрити повідомлення</button>
-      <p id="commandResult" class="feedback" role="status"></p>
+      <p id="stopContext" class="hint readout-slot"></p>
+      <div class="muted command-note"><output id="rsReference"></output><div id="commandContext" class="readout-slot"></div></div>
+      <p id="commandResult" class="feedback readout-slot" role="status"></p>
       <section aria-labelledby="stateTitle">
         <h3 id="stateTitle">Стан перетворювача частоти</h3>
         <div id="flags" class="row" aria-label="Стани ПЧ"></div>
-        <p id="controlSources" class="hint"></p>
-        <p id="liveDirection" class="hint"></p>
-        <p id="modeWord" class="hint"></p>
+        <p id="controlSources" class="hint readout-slot"></p>
+        <p id="liveDirection" class="hint readout-slot"></p>
+        <p id="modeWord" class="hint readout-slot"></p>
         <div class="event-list">
           <div id="faultRow" class="event-row" data-kind="fault">
-            <div><strong><span aria-hidden="true">⨯</span> Аварія</strong><output id="faultDescription">Немає даних</output></div>
+            <div><strong><span aria-hidden="true">⨯</span> Аварія</strong><output id="faultDescription" class="readout-slot">Немає даних</output></div>
             <button id="resetFault" type="button" disabled>Скинути</button>
           </div>
           <div id="warningRow" class="event-row" data-kind="warning">
-            <div><strong><span aria-hidden="true">△</span> Попередження</strong><output id="warningDescription">Немає даних</output></div>
+            <div><strong><span aria-hidden="true">△</span> Попередження</strong><output id="warningDescription" class="readout-slot">Немає даних</output></div>
           </div>
         </div>
       </section>
@@ -138,9 +137,9 @@
           <button id="setBlock" class="danger" type="button" disabled>Заблокувати</button>
           <button id="clearBlock" type="button" disabled>Зняти RS-блокування</button>
         </div>
-        <p id="unblockContext" class="hint"></p>
-        <p id="pidContext" class="hint"></p>
-        <button id="demoFault" type="button" hidden>Імітувати аварію</button>
+        <p id="unblockContext" class="hint readout-slot"></p>
+        <p id="pidContext" class="hint readout-slot"></p>
+        <button id="demoFault" type="button" disabled>Імітувати аварію</button>
       </details>
       <section aria-labelledby="inputsTitle">
         <h3 id="inputsTitle">Входи та виходи</h3>
@@ -163,20 +162,20 @@
       <small id="parameterLookupHint">Номери від 0.1 до 6.255. Можна запитати параметр поза списком.</small>
     </form>
     <p class="hint">Запис потребує зупинки ПЧ, зняття команди пуску й увімкнення «Дозволити команди з браузера». Параметри без підтвердженого формату запису доступні для читання.</p>
-    <p id="parameterStatus" class="feedback" role="status"></p>
-    <details id="parameterOutcomePanel" hidden><summary>Результат останнього плану запису</summary><ol id="parameterOutcome"></ol></details>
-    <p id="parameterScanStatus" class="feedback" role="status"></p>
+    <p id="parameterStatus" class="feedback readout-slot" role="status"></p>
+    <details id="parameterOutcomePanel"><summary>Результат останнього плану запису</summary><ol id="parameterOutcome"><li>Ще немає результату запису.</li></ol></details>
+    <p id="parameterScanStatus" class="feedback readout-slot" role="status"></p>
     <div class="row parameter-tools">
-      <button id="stopParameterScan" type="button" hidden>Зупинити перевірку групи</button>
+      <button id="stopParameterScan" type="button" disabled>Зупинити перевірку групи</button>
       <button id="writeAllParameters" class="primary" type="button" disabled>Записати всі параметри</button>
-      <button id="cancelParameterBatch" type="button" hidden>Зупинити запис</button>
+      <button id="cancelParameterBatch" type="button" disabled>Зупинити запис</button>
       <small id="parameterDraftCount" class="hint"></small>
     </div>
     <details class="parameter-group">
       <summary>Карта параметрування</summary>
       <div class="row parameter-tools">
         <button id="readParameterMap" type="button">Зчитати карту з ПЧ</button>
-        <button id="stopParameterMap" type="button" hidden>Зупинити зчитування</button>
+        <button id="stopParameterMap" type="button" disabled>Зупинити зчитування</button>
         <button id="importParameterMap" type="button">Відкрити карту JSON</button>
         <input id="parameterMapFile" type="file" accept=".json,application/json" hidden>
       </div>
@@ -187,36 +186,41 @@
         <button id="compareParameterMap" type="button" disabled>Порівняти з ПЧ</button>
         <label>Режим перенесення <select id="restoreMode"><option value="selective">Вибіркове перенесення</option><option value="full">Відновлення сумісної резервної копії</option></select></label>
         <button id="restoreParameterMap" type="button" disabled>Переглянути план запису</button>
-        <button id="savePartialMap" type="button" hidden>Скачати часткову карту JSON</button>
+        <button id="savePartialMap" type="button" disabled>Скачати часткову карту JSON</button>
       </div>
       <div class="row parameter-tools">
         <label>Виконання підключеного ПЧ за шильдиком
           <select id="parameterMapVariant"><option value="">Не вказано</option><option value="400">400 В</option><option value="500">500 В</option><option value="690">690 В</option></select>
         </label>
       </div>
-      <p id="parameterMapInfo" class="hint"></p>
-      <details id="parameterMapPreview" hidden>
+      <p id="parameterMapInfo" class="hint readout-slot"></p>
+      <details id="parameterMapPreview">
         <summary>Переглянути карту</summary>
-        <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Слово</th><th>Значення</th><th>Стан</th><th>Початкове слово</th></tr></thead><tbody id="parameterMapPreviewRows"></tbody></table></div>
+        <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Слово</th><th>Значення</th><th>Стан</th><th>Початкове слово</th></tr></thead><tbody id="parameterMapPreviewRows"><tr><td colspan="6">Відкрий або зчитай карту.</td></tr></tbody></table></div>
       </details>
-      <p id="parameterCompatibility" class="hint"></p>
-      <details id="parameterMapDifferences" hidden><summary>Відмінності параметрів</summary><ul id="parameterMapDiffList"></ul></details>
-      <div id="restoreSelection" class="parameter-tools"></div>
-      <p id="parameterMapStatus" class="feedback" role="status"></p>
+      <p id="parameterCompatibility" class="hint readout-slot"></p>
+      <details id="parameterMapDifferences">
+        <summary>Відмінності параметрів і вибір для перенесення</summary>
+        <div class="map-scroll">
+          <ul id="parameterMapDiffList"></ul>
+          <div id="restoreSelection" class="parameter-tools"></div>
+        </div>
+      </details>
+      <p id="parameterMapStatus" class="feedback readout-slot" role="status"></p>
     </details>
     <div id="parameterGroups" class="parameter-groups"></div>
   </details>
   <details id="mapComparison" class="panel drive-parameters">
     <summary>Порівняння двох карт MFC710</summary>
-    <div class="row">
+    <div class="row compare-source">
       <button type="button" id="chooseCompareA" aria-describedby="compareSourceA">Відкрити карту A</button>
       <input id="compareFileA" type="file" accept=".json,application/json" hidden>
-      <span id="compareSourceA" class="hint" role="status"></span>
+      <span id="compareSourceA" class="hint readout-slot" role="status"></span>
     </div>
-    <div class="row">
+    <div class="row compare-source">
       <button type="button" id="chooseCompareB" aria-describedby="compareSourceB">Відкрити карту B</button>
       <input id="compareFileB" type="file" accept=".json,application/json" hidden>
-      <span id="compareSourceB" class="hint" role="status"></span>
+      <span id="compareSourceB" class="hint readout-slot" role="status"></span>
     </div>
     <div class="row">
       <button type="button" id="compareSwap" disabled>Поміняти A та B</button>
@@ -225,8 +229,8 @@
       <label>Результат <select id="compareStatus"><option value="">Усі результати</option></select></label>
       <button id="compareCsv" type="button" disabled>Експорт вибірки CSV</button>
     </div>
-    <p id="compareSummary" role="status"></p>
-    <p id="compareCompatibility" class="hint"></p>
+    <p id="compareSummary" class="readout-slot" role="status"></p>
+    <p id="compareCompatibility" class="hint readout-slot"></p>
     <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Одиниця</th><th>A</th><th>B</th><th>Сирі слова</th><th>Семантичне порівняння</th></tr></thead><tbody id="compareRows"></tbody></table></div>
   </details>
   <details id="forcePanel" class="panel commands" style="margin-top:14px">
@@ -237,7 +241,7 @@
       <label class="row"><input id="forcePid" type="checkbox" disabled> Задатчик ПІД</label>
       <button id="applyForce" type="button" disabled>Застосувати</button>
     </div>
-    <p id="forceState" class="hint"></p>
+    <p id="forceState" class="hint readout-slot"></p>
     <p class="hint">Тестове заміщення DI ігнорує фізичні сигнали. Режим доступний лише за активного блокування RS та зупиненого привода. Для запуску спочатку поверни фізичні входи, потім зніми RS-блокування.</p>
     <div id="forceInputs" class="row"></div>
     <div class="row"><button id="applyInputs" type="button" disabled>Імітувати DI</button><button id="restoreInputs" type="button" disabled>Повернути фізичні DI</button></div>
@@ -273,7 +277,7 @@
   <p>Кнопка «Завантажити CSV» зберігає виміри з трендів. «Відкрити CSV / діагностику» показує збережений графік. У діагностичному JSON доступні час отримання кожного блока та причини пропусків. Після натискання «Пауза» та під час перегляду CSV колесо миші змінює масштаб часу. Перетягування графіка або повзунок переміщує вікно за часом. Поле «Вікно» задає тривалість видимого відрізка. Під час паузи виміри продовжують записуватися.</p>
   <h3>Джерела</h3>
   <p><a href="https://twerd.pl/wp-content/uploads/2025/02/dtr-mfc710-op11-en.pdf" target="_blank" rel="noopener">Інструкція TWERD MFC710 з панеллю OP‑11, редакція 8.1 (PDF, англійською)</a>. Розділ 13 – зв’язок RS, додаток A – точки PCH, додаток B – функції ПЛК, додаток C – параметри ПЧ.</p>
-  <p>Версія програми 0.1.0-beta.8</p>
+  <p>Версія програми 0.1.0-beta.9</p>
   <form method="dialog"><button>Закрити</button></form>
 </dialog>
 <dialog id="trendFileDialog" aria-labelledby="trendFileTitle">
@@ -283,7 +287,7 @@
     <label>Вікно <select id="trendFileWindow"><option value="all">Весь запис</option><option value="5">5 с</option><option value="10">10 с</option><option value="30">30 с</option><option value="60">1 хв</option><option value="300">5 хв</option><option value="900">15 хв</option><option value="custom" disabled hidden></option></select></label>
     <output id="trendFileInterval" class="hint"></output>
   </div>
-  <input id="trendFilePosition" class="trend-position" type="range" step="1" aria-label="Положення в записі" hidden>
+  <input id="trendFilePosition" class="trend-position" type="range" min="0" max="0" value="0" step="1" aria-label="Положення в записі" disabled>
   <div id="trendFileChart" class="charts"></div>
   <div id="trendFileSignals" class="row" role="group" aria-label="Сигнали з файлу"></div>
   <form method="dialog"><button autofocus>Закрити</button></form>

@@ -20,21 +20,21 @@ dialog{max-width:min(680px,calc(100vw - 24px));max-height:90vh;overflow:auto;bac
 :root[data-theme=dark]{color-scheme:dark;--bg:#111a1e;--panel:#18242a;--inside:#111a1e;--edge:#2d3d44;--text:#e4edef;--muted:#a0b2b9;--accent:#62c9b3;--soft:#213d38;--shadow:0 8px 26px #0002;--red:#ffafb9;--red-soft:#3b2630;--amber:#f1c47b;--amber-soft:#382f24;--button-text:#10241f}
 .primary{color:var(--button-text)}.popup{background:var(--panel)}.commands .danger{color:var(--red)}.rs-guide{margin:0 0 15px}.rs-guide summary,.commands summary{cursor:pointer;font-weight:650}.rs-guide dl{display:grid;grid-template-columns:max-content 1fr;gap:5px 14px;margin-bottom:0}.rs-guide dd{margin:0;color:var(--muted)}.commands details>.row,.commands details>.hint{margin-top:8px}.io-list{display:grid;gap:8px}.io-list h4{margin:0;font-size:12px;color:var(--muted)}@media(max-width:570px){.rs-guide dl{display:block}.rs-guide dd{margin:0 0 9px}}
 .topbar-button{display:inline-grid;place-items:center;width:38px;height:38px;padding:0;background:var(--bg);border:1px solid var(--edge);border-radius:7px;color:var(--text);font-size:18px;font-weight:650;line-height:1;text-decoration:none}.topbar-button:hover{border-color:var(--accent)}.theme{font-size:21px}.author-tools{font-size:12px;font-weight:750;letter-spacing:-.5px}.author-arrow{font-size:10px;margin-left:1px}.app-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;margin-bottom:14px}.app-heading .row{flex-wrap:nowrap;gap:clamp(6px,1vw,10px)}.app-heading small{font-size:13px}.panel{box-shadow:var(--shadow)}main{max-width:1440px;padding-inline:clamp(14px,3vw,40px)}
-.operator-panel{gap:15px}.operator-panel .arm-toggle{font-size:13px;color:var(--muted)}#frequencyForm{display:grid;grid-template-columns:1fr 1fr;gap:9px}#frequencyForm label{display:grid;gap:5px;color:var(--muted);font-size:12px;font-weight:650}#frequencyForm input,#frequencyForm select{width:100%;min-height:43px;color:var(--text);font-size:16px;font-weight:650}#setFrequency{grid-column:1/-1;text-align:center}.drive-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.drive-actions button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;font-size:15px}.drive-actions .danger{border-color:var(--red);background:var(--red-soft)}.command-note{font-size:12px}.commands .feedback{min-height:0;font-size:13px}.commands .feedback:empty{display:none}
+.operator-panel{gap:15px}.operator-panel .arm-toggle{font-size:13px;color:var(--muted)}#frequencyForm{display:grid;grid-template-columns:1fr 1fr;gap:9px}#frequencyForm label{display:grid;gap:5px;color:var(--muted);font-size:12px;font-weight:650}#frequencyForm input,#frequencyForm select{width:100%;min-height:43px;color:var(--text);font-size:16px;font-weight:650}#setFrequency{grid-column:1/-1;text-align:center}.drive-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.drive-actions button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;font-size:15px}.drive-actions .danger{border-color:var(--red);background:var(--red-soft)}.command-note{font-size:12px}
 .event-list{display:grid;gap:7px;margin-top:10px}.event-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--edge);background:var(--inside)}.event-row strong,.event-row output{display:block}.event-row output{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.event-row[data-active=true][data-kind=fault]{background:var(--red-soft);color:var(--red);border-color:var(--red)}.event-row[data-active=true][data-kind=warning]{background:var(--amber-soft);color:var(--amber);border-color:var(--amber)}.event-row[data-active=true] output{color:inherit}.event-row button{min-height:30px;font-size:12px}
 .advanced-controls{border-top:1px solid var(--edge);padding-top:12px}.advanced-controls form{margin-top:10px}.advanced-controls label{font-size:13px}
 .signal .signal-name{min-width:0;flex:1;overflow-wrap:anywhere}.signal-settings{margin:4px 0 7px}.signal-settings summary{width:fit-content;color:var(--muted);font-size:12px;cursor:pointer}.signal-scale{border:0;padding:0;margin:4px 0 7px;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.signal-scale label{display:grid;gap:2px;color:var(--muted);font-size:11px}.signal-scale input{width:100%;min-width:0;padding:4px 5px;font-size:12px}.signal-scale-error{margin:0 0 6px;color:var(--red);font-size:12px}.signal-group{grid-column:1/-1;margin:6px 0 1px;font-size:13px;color:var(--muted)}
 .plot-viewport{position:relative;overflow-x:auto}.plot-viewport canvas{display:block}.signal-scale .axis-option{display:flex;align-items:center;gap:6px;font-size:12px}.signal-scale .axis-option input{width:auto;margin:0}
 .drive-parameters{margin-top:14px}.drive-parameters>summary{font-size:17px;font-weight:750}.parameter-tools{margin:12px 0;gap:10px}.parameter-tools label{display:grid;gap:3px}.parameter-tools input{width:10em}.parameter-table{overflow-x:auto;max-height:44rem;margin-top:8px}.parameter-table table{width:100%;border-collapse:collapse;min-width:650px}.parameter-table th,.parameter-table td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--edge)}.parameter-table th{position:sticky;top:0;background:var(--panel)}.parameter-table td:nth-child(3){font-variant-numeric:tabular-nums}.parameter-table input,.parameter-table select{width:9.5em;max-width:100%}.parameter-table td:last-child{width:1%;white-space:nowrap}.drive-parameters .feedback{margin:6px 0}
-.chart-head{display:grid;justify-content:stretch;gap:8px}.chart-head .row{justify-content:flex-start}.poll-panel{border:1px solid var(--edge);border-radius:8px;padding:8px 10px;margin:10px 0;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}.poll-panel h3{font-size:13px}.poll-panel .row{gap:7px;margin:0}.poll-panel label{display:flex;align-items:center;gap:6px;font-size:12px}.poll-panel label[hidden]{display:none}.poll-panel input{width:6em}.poll-panel output{font-variant-numeric:tabular-nums}
+.chart-head{display:grid;justify-content:stretch;gap:8px}.chart-head .row{justify-content:flex-start}.poll-panel{border:1px solid var(--edge);border-radius:8px;padding:8px 10px;margin:10px 0;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}.poll-panel h3{font-size:13px}.poll-panel .row{gap:7px;margin:0}.poll-panel label{display:flex;align-items:center;gap:6px;font-size:12px}.poll-panel input{width:6em}.poll-panel output{font-variant-numeric:tabular-nums}
 .parameter-groups{display:grid;gap:8px}.parameter-group{border:1px solid var(--edge);border-radius:var(--radius,8px);padding:9px 12px}.parameter-group>summary{font-weight:650;cursor:pointer}.parameter-group .parameter-tools{margin:8px 0}.parameter-group .parameter-table{margin-top:0}.parameter-table tr:focus{outline:2px solid var(--accent);outline-offset:-2px}
 #parameterLookup{display:grid;grid-template-columns:minmax(0,15rem) max-content;align-items:end;gap:5px 10px;justify-content:start}
 #parameterLookup label,#parameterLookup small{grid-column:1/-1}
 #parameterLookup label{font-weight:600}
 #parameterLookup input,#parameterLookup button{width:100%;min-width:0;height:42px;margin:0}
-#parameterScanStatus:empty{display:none}
+
 @media(max-width:480px){#parameterLookup{grid-template-columns:minmax(0,1fr)}#parameterLookup button{justify-self:start;width:auto;max-width:100%}}
-#parameterMapDifferences ul{max-height:20rem;overflow:auto;padding-inline-start:24px}#parameterMapDifferences li{margin-block:4px}
+#parameterMapDifferences li{margin-block:4px}
 #trendFileDialog{width:min(1100px,calc(100vw - 24px));max-width:calc(100vw - 24px)}
 #trendFileDialog canvas{height:clamp(210px,45vh,420px)}
 #trendFileInfo{overflow-wrap:anywhere}
@@ -47,10 +47,10 @@ dialog{max-width:min(680px,calc(100vw - 24px));max-height:90vh;overflow:auto;bac
 .trend-position{width:100%;margin-top:6px}
 canvas.trend-navigable{cursor:grab;touch-action:pan-y}
 canvas.trend-navigable:active{cursor:grabbing}
-#trendFileError:empty{margin:0}
+
 #trendFileError:not(:empty){color:var(--red)}
 
-#stopContext,#unblockContext,#commandContext{min-block-size:3em}
+
 #rsReference{display:block}
 .io-list .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.25em,1fr))}
 #analogInputs,#analogOutputs{grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr))}
@@ -58,18 +58,80 @@ canvas.trend-navigable:active{cursor:grabbing}
 .signal-reading output,.signal-reading small{display:block}
 .signal-reading small{font-size:11px;line-height:1.2;visibility:hidden}
 .signal-reading output[data-stale=true]+small{visibility:visible}
-.poll-panel output{min-inline-size:17em}
-@media(max-width:570px){.health{display:grid;gap:2px}.last{margin:0}}
+
+
 
 #diagnosticsPanel{margin-top:8px}#diagnosticsPanel summary{cursor:pointer}#diagnosticsPanel .row label{display:flex;align-items:center;gap:6px}#diagnosticsPanel input{width:auto}#diagnosticLog{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:12px}
-#diagnosticLog:not(:empty){block-size:9em;line-height:1.5;overflow:auto}
 
-.map-scroll { overflow: auto; max-height: 26rem; margin: .6rem 0; }
+
+.map-scroll { overflow: auto; block-size: 18rem; margin: .6rem 0; scrollbar-gutter: stable; }
 .map-scroll table { width: 100%; border-collapse: collapse; }
 .map-scroll th, .map-scroll td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--line); }
-#compareSourceA,#compareSourceB { overflow-wrap: anywhere; }
+
 .map-word-difference { background: var(--red-soft); }
 #restoreSelection label { display: block; }
+
+/* Live text stays in its allotted space as data and command states change. */
+html { scrollbar-gutter: stable; }
+button { block-size: 37px; max-inline-size: 100%; }
+.trend-position:disabled { opacity: .46; }
+.row > label { min-inline-size: 0; max-inline-size: 100%; }
+.row select { max-inline-size: 100%; }
+.topbar-button { block-size: 38px; }
+.drive-actions button { block-size: 46px; }
+.signal button { block-size: 27px; }
+.event-row button { block-size: 34px; }
+#parameterLookup button { block-size: 42px; }
+#disconnect, #switchChannel { inline-size: 11rem; }
+.results button { block-size: 4em; overflow: auto; }
+
+.readout-slot {
+  display: block;
+  min-inline-size: 0;
+  block-size: calc(var(--lines, 2) * 1lh);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
+}
+.health { display: grid; grid-template-columns: minmax(0, 1fr) max-content; }
+.health .last { margin: 0; white-space: nowrap; }
+.commands .feedback { font-size: 13px; }
+#commandResult, #controlSources, #unblockContext, #faultDescription, #warningDescription, #compareSummary { --lines: 3; }
+#detail, #commandResult, #diagnosticLog { overscroll-behavior: contain; }
+#diagnosticLog { block-size: 9em; line-height: 1.5; overflow: auto; scrollbar-gutter: stable; }
+#pollMinimum, #pollActual { display: block; margin: 0; white-space: nowrap; }
+#pollMinimum { inline-size: 11em; }
+#pollActual { inline-size: 17em; }
+#window, #trendFileWindow { inline-size: 8.5em; }
+.trend-position { display: block; block-size: 20px; min-block-size: 20px; padding: 0; }
+#flags { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#flags .flag { block-size: calc(2lh + 10px); overflow-wrap: anywhere; }
+.io-list .flag { block-size: 34px; overflow: auto; white-space: nowrap; }
+
+.signal-reading { flex: 0 0 min(45%, 8rem); min-inline-size: 0; }
+.signal-reading output { min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.signal-scale-error { block-size: 2lh; overflow: auto; overflow-wrap: anywhere; }
+.signal-scale-error[hidden] { display: block; visibility: hidden; }
+.parameter-table { block-size: 28rem; scrollbar-gutter: stable; }
+.parameter-table table { table-layout: fixed; }
+.parameter-table th:first-child { width: 6em; }
+.parameter-table th:nth-child(3) { width: 24%; }
+.parameter-table th:nth-child(4) { width: 23%; }
+.parameter-table th:last-child { width: 7.5em; }
+.parameter-note { --lines: 3; }
+#parameterDraftCount { inline-size: 9em; }
+#parameterOutcome { block-size: 14rem; overflow: auto; scrollbar-gutter: stable; }
+#parameterMapDiffList { padding-inline-start: 24px; }
+#restoreSelection input { inline-size: auto; min-block-size: 0; }
+.compare-source { display: grid; grid-template-columns: 12em minmax(0, 1fr); }
+.compare-source .hint { margin: 0; }
+.map-scroll table { table-layout: fixed; min-inline-size: 36rem; overflow-wrap: anywhere; }
+
+@media (max-width: 570px) {
+  .health { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .compare-source { grid-template-columns: minmax(0, 1fr); gap: 4px; margin-block-end: 8px; }
+  .compare-source button { justify-self: start; }
+}
 </style>
 </head>
 <body>
@@ -91,14 +153,14 @@ canvas.trend-navigable:active{cursor:grabbing}
       <button id="demo" type="button">Демо</button>
     </div>
     <div class="health">
-      <span id="status" class="status" role="status">Відключено</span>
+      <span id="status" class="status readout-slot" role="status">Відключено</span>
       <small id="last" class="last">Останнє оновлення –</small>
     </div>
-    <div id="detail" class="notice muted"></div>
+    <div id="detail" class="notice muted readout-slot"></div>
     <details id="diagnosticsPanel">
       <summary>Діагностика RS-485</summary>
-      <p id="diagnosticHealth" class="hint">Очікування сеансу RS-485.</p>
-      <p id="diagnosticStats" class="hint"></p>
+      <p id="diagnosticHealth" class="hint readout-slot">Очікування сеансу RS-485.</p>
+      <p id="diagnosticStats" class="hint readout-slot"></p>
       <div class="row">
         <label><input id="diagnosticFrames" type="checkbox"> Записувати байти TX/RX</label>
         <button type="button" id="diagnosticRetry" disabled>Повторно перевірити адреси</button>
@@ -137,14 +199,14 @@ canvas.trend-navigable:active{cursor:grabbing}
           <input id="trendFileInput" type="file" accept=".csv,.json,text/csv,application/json" hidden>
         </div>
       </div>
-      <p id="trendFileError" class="hint" role="status"></p>
+      <p id="trendFileError" class="hint readout-slot" role="status"></p>
       <section class="poll-panel" aria-labelledby="pollTitle">
         <h3 id="pollTitle">Оновлення даних</h3>
         <div class="row">
           <label>
             <select id="pollMode" aria-label="Режим оновлення"><option value="auto">Автоматично</option><option value="manual">Вручну</option></select>
           </label>
-          <label id="manualPoll" hidden>Інтервал, мс
+          <label id="manualPoll">Інтервал, мс
             <input id="period" type="number" value="500" step="1" aria-describedby="pollMinimum"
               inputmode="numeric" disabled>
           </label>
@@ -152,10 +214,10 @@ canvas.trend-navigable:active{cursor:grabbing}
         <small id="pollMinimum" class="hint"></small>
         <output id="pollActual" class="hint">Фактичний інтервал – —</output>
       </section>
-      <input id="liveTrendPosition" class="trend-position" type="range" step="1" aria-label="Положення в історії трендів" hidden>
+      <input id="liveTrendPosition" class="trend-position" type="range" min="0" max="0" value="0" step="1" aria-label="Положення в історії трендів" disabled>
       <div id="charts" class="charts"></div>
       <div id="signals" class="signals" aria-label="Вибрані сигнали"></div>
-    <p id="retention" class="hint">Історія поточного сеансу зберігається в пам’яті вкладки.</p>
+    <p id="retention" class="hint readout-slot">Історія поточного сеансу зберігається в пам’яті вкладки.</p>
     </section>
     <aside class="panel commands operator-panel" aria-labelledby="controlsTitle">
       <h2 id="controlsTitle">Керування ПЧ</h2>
@@ -169,23 +231,22 @@ canvas.trend-navigable:active{cursor:grabbing}
         <button id="startDrive" class="primary" type="button" disabled><span aria-hidden="true">▶</span> Пуск</button>
         <button id="stopDrive" class="danger" type="button" disabled><span aria-hidden="true">■</span> Стоп</button>
       </div>
-      <p id="stopContext" class="hint"></p>
-      <div class="muted command-note"><output id="rsReference"></output><div id="commandContext"></div></div>
-      <button type="button" hidden id="dismissCommandResult">Закрити повідомлення</button>
-      <p id="commandResult" class="feedback" role="status"></p>
+      <p id="stopContext" class="hint readout-slot"></p>
+      <div class="muted command-note"><output id="rsReference"></output><div id="commandContext" class="readout-slot"></div></div>
+      <p id="commandResult" class="feedback readout-slot" role="status"></p>
       <section aria-labelledby="stateTitle">
         <h3 id="stateTitle">Стан перетворювача частоти</h3>
         <div id="flags" class="row" aria-label="Стани ПЧ"></div>
-        <p id="controlSources" class="hint"></p>
-        <p id="liveDirection" class="hint"></p>
-        <p id="modeWord" class="hint"></p>
+        <p id="controlSources" class="hint readout-slot"></p>
+        <p id="liveDirection" class="hint readout-slot"></p>
+        <p id="modeWord" class="hint readout-slot"></p>
         <div class="event-list">
           <div id="faultRow" class="event-row" data-kind="fault">
-            <div><strong><span aria-hidden="true">⨯</span> Аварія</strong><output id="faultDescription">Немає даних</output></div>
+            <div><strong><span aria-hidden="true">⨯</span> Аварія</strong><output id="faultDescription" class="readout-slot">Немає даних</output></div>
             <button id="resetFault" type="button" disabled>Скинути</button>
           </div>
           <div id="warningRow" class="event-row" data-kind="warning">
-            <div><strong><span aria-hidden="true">△</span> Попередження</strong><output id="warningDescription">Немає даних</output></div>
+            <div><strong><span aria-hidden="true">△</span> Попередження</strong><output id="warningDescription" class="readout-slot">Немає даних</output></div>
           </div>
         </div>
       </section>
@@ -201,9 +262,9 @@ canvas.trend-navigable:active{cursor:grabbing}
           <button id="setBlock" class="danger" type="button" disabled>Заблокувати</button>
           <button id="clearBlock" type="button" disabled>Зняти RS-блокування</button>
         </div>
-        <p id="unblockContext" class="hint"></p>
-        <p id="pidContext" class="hint"></p>
-        <button id="demoFault" type="button" hidden>Імітувати аварію</button>
+        <p id="unblockContext" class="hint readout-slot"></p>
+        <p id="pidContext" class="hint readout-slot"></p>
+        <button id="demoFault" type="button" disabled>Імітувати аварію</button>
       </details>
       <section aria-labelledby="inputsTitle">
         <h3 id="inputsTitle">Входи та виходи</h3>
@@ -226,20 +287,20 @@ canvas.trend-navigable:active{cursor:grabbing}
       <small id="parameterLookupHint">Номери від 0.1 до 6.255. Можна запитати параметр поза списком.</small>
     </form>
     <p class="hint">Запис потребує зупинки ПЧ, зняття команди пуску й увімкнення «Дозволити команди з браузера». Параметри без підтвердженого формату запису доступні для читання.</p>
-    <p id="parameterStatus" class="feedback" role="status"></p>
-    <details id="parameterOutcomePanel" hidden><summary>Результат останнього плану запису</summary><ol id="parameterOutcome"></ol></details>
-    <p id="parameterScanStatus" class="feedback" role="status"></p>
+    <p id="parameterStatus" class="feedback readout-slot" role="status"></p>
+    <details id="parameterOutcomePanel"><summary>Результат останнього плану запису</summary><ol id="parameterOutcome"><li>Ще немає результату запису.</li></ol></details>
+    <p id="parameterScanStatus" class="feedback readout-slot" role="status"></p>
     <div class="row parameter-tools">
-      <button id="stopParameterScan" type="button" hidden>Зупинити перевірку групи</button>
+      <button id="stopParameterScan" type="button" disabled>Зупинити перевірку групи</button>
       <button id="writeAllParameters" class="primary" type="button" disabled>Записати всі параметри</button>
-      <button id="cancelParameterBatch" type="button" hidden>Зупинити запис</button>
+      <button id="cancelParameterBatch" type="button" disabled>Зупинити запис</button>
       <small id="parameterDraftCount" class="hint"></small>
     </div>
     <details class="parameter-group">
       <summary>Карта параметрування</summary>
       <div class="row parameter-tools">
         <button id="readParameterMap" type="button">Зчитати карту з ПЧ</button>
-        <button id="stopParameterMap" type="button" hidden>Зупинити зчитування</button>
+        <button id="stopParameterMap" type="button" disabled>Зупинити зчитування</button>
         <button id="importParameterMap" type="button">Відкрити карту JSON</button>
         <input id="parameterMapFile" type="file" accept=".json,application/json" hidden>
       </div>
@@ -250,36 +311,41 @@ canvas.trend-navigable:active{cursor:grabbing}
         <button id="compareParameterMap" type="button" disabled>Порівняти з ПЧ</button>
         <label>Режим перенесення <select id="restoreMode"><option value="selective">Вибіркове перенесення</option><option value="full">Відновлення сумісної резервної копії</option></select></label>
         <button id="restoreParameterMap" type="button" disabled>Переглянути план запису</button>
-        <button id="savePartialMap" type="button" hidden>Скачати часткову карту JSON</button>
+        <button id="savePartialMap" type="button" disabled>Скачати часткову карту JSON</button>
       </div>
       <div class="row parameter-tools">
         <label>Виконання підключеного ПЧ за шильдиком
           <select id="parameterMapVariant"><option value="">Не вказано</option><option value="400">400 В</option><option value="500">500 В</option><option value="690">690 В</option></select>
         </label>
       </div>
-      <p id="parameterMapInfo" class="hint"></p>
-      <details id="parameterMapPreview" hidden>
+      <p id="parameterMapInfo" class="hint readout-slot"></p>
+      <details id="parameterMapPreview">
         <summary>Переглянути карту</summary>
-        <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Слово</th><th>Значення</th><th>Стан</th><th>Початкове слово</th></tr></thead><tbody id="parameterMapPreviewRows"></tbody></table></div>
+        <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Слово</th><th>Значення</th><th>Стан</th><th>Початкове слово</th></tr></thead><tbody id="parameterMapPreviewRows"><tr><td colspan="6">Відкрий або зчитай карту.</td></tr></tbody></table></div>
       </details>
-      <p id="parameterCompatibility" class="hint"></p>
-      <details id="parameterMapDifferences" hidden><summary>Відмінності параметрів</summary><ul id="parameterMapDiffList"></ul></details>
-      <div id="restoreSelection" class="parameter-tools"></div>
-      <p id="parameterMapStatus" class="feedback" role="status"></p>
+      <p id="parameterCompatibility" class="hint readout-slot"></p>
+      <details id="parameterMapDifferences">
+        <summary>Відмінності параметрів і вибір для перенесення</summary>
+        <div class="map-scroll">
+          <ul id="parameterMapDiffList"></ul>
+          <div id="restoreSelection" class="parameter-tools"></div>
+        </div>
+      </details>
+      <p id="parameterMapStatus" class="feedback readout-slot" role="status"></p>
     </details>
     <div id="parameterGroups" class="parameter-groups"></div>
   </details>
   <details id="mapComparison" class="panel drive-parameters">
     <summary>Порівняння двох карт MFC710</summary>
-    <div class="row">
+    <div class="row compare-source">
       <button type="button" id="chooseCompareA" aria-describedby="compareSourceA">Відкрити карту A</button>
       <input id="compareFileA" type="file" accept=".json,application/json" hidden>
-      <span id="compareSourceA" class="hint" role="status"></span>
+      <span id="compareSourceA" class="hint readout-slot" role="status"></span>
     </div>
-    <div class="row">
+    <div class="row compare-source">
       <button type="button" id="chooseCompareB" aria-describedby="compareSourceB">Відкрити карту B</button>
       <input id="compareFileB" type="file" accept=".json,application/json" hidden>
-      <span id="compareSourceB" class="hint" role="status"></span>
+      <span id="compareSourceB" class="hint readout-slot" role="status"></span>
     </div>
     <div class="row">
       <button type="button" id="compareSwap" disabled>Поміняти A та B</button>
@@ -288,8 +354,8 @@ canvas.trend-navigable:active{cursor:grabbing}
       <label>Результат <select id="compareStatus"><option value="">Усі результати</option></select></label>
       <button id="compareCsv" type="button" disabled>Експорт вибірки CSV</button>
     </div>
-    <p id="compareSummary" role="status"></p>
-    <p id="compareCompatibility" class="hint"></p>
+    <p id="compareSummary" class="readout-slot" role="status"></p>
+    <p id="compareCompatibility" class="hint readout-slot"></p>
     <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Одиниця</th><th>A</th><th>B</th><th>Сирі слова</th><th>Семантичне порівняння</th></tr></thead><tbody id="compareRows"></tbody></table></div>
   </details>
   <details id="forcePanel" class="panel commands" style="margin-top:14px">
@@ -300,7 +366,7 @@ canvas.trend-navigable:active{cursor:grabbing}
       <label class="row"><input id="forcePid" type="checkbox" disabled> Задатчик ПІД</label>
       <button id="applyForce" type="button" disabled>Застосувати</button>
     </div>
-    <p id="forceState" class="hint"></p>
+    <p id="forceState" class="hint readout-slot"></p>
     <p class="hint">Тестове заміщення DI ігнорує фізичні сигнали. Режим доступний лише за активного блокування RS та зупиненого привода. Для запуску спочатку поверни фізичні входи, потім зніми RS-блокування.</p>
     <div id="forceInputs" class="row"></div>
     <div class="row"><button id="applyInputs" type="button" disabled>Імітувати DI</button><button id="restoreInputs" type="button" disabled>Повернути фізичні DI</button></div>
@@ -336,7 +402,7 @@ canvas.trend-navigable:active{cursor:grabbing}
   <p>Кнопка «Завантажити CSV» зберігає виміри з трендів. «Відкрити CSV / діагностику» показує збережений графік. У діагностичному JSON доступні час отримання кожного блока та причини пропусків. Після натискання «Пауза» та під час перегляду CSV колесо миші змінює масштаб часу. Перетягування графіка або повзунок переміщує вікно за часом. Поле «Вікно» задає тривалість видимого відрізка. Під час паузи виміри продовжують записуватися.</p>
   <h3>Джерела</h3>
   <p><a href="https://twerd.pl/wp-content/uploads/2025/02/dtr-mfc710-op11-en.pdf" target="_blank" rel="noopener">Інструкція TWERD MFC710 з панеллю OP‑11, редакція 8.1 (PDF, англійською)</a>. Розділ 13 – зв’язок RS, додаток A – точки PCH, додаток B – функції ПЛК, додаток C – параметри ПЧ.</p>
-  <p>Версія програми 0.1.0-beta.8</p>
+  <p>Версія програми 0.1.0-beta.9</p>
   <form method="dialog"><button>Закрити</button></form>
 </dialog>
 <dialog id="trendFileDialog" aria-labelledby="trendFileTitle">
@@ -346,7 +412,7 @@ canvas.trend-navigable:active{cursor:grabbing}
     <label>Вікно <select id="trendFileWindow"><option value="all">Весь запис</option><option value="5">5 с</option><option value="10">10 с</option><option value="30">30 с</option><option value="60">1 хв</option><option value="300">5 хв</option><option value="900">15 хв</option><option value="custom" disabled hidden></option></select></label>
     <output id="trendFileInterval" class="hint"></output>
   </div>
-  <input id="trendFilePosition" class="trend-position" type="range" step="1" aria-label="Положення в записі" hidden>
+  <input id="trendFilePosition" class="trend-position" type="range" min="0" max="0" value="0" step="1" aria-label="Положення в записі" disabled>
   <div id="trendFileChart" class="charts"></div>
   <div id="trendFileSignals" class="row" role="group" aria-label="Сигнали з файлу"></div>
   <form method="dialog"><button autofocus>Закрити</button></form>
@@ -2439,7 +2505,7 @@ let source = null;
 let sessionMode = null;
 let lastGood = null;
 let diagnostics = null;
-const diagnosticsVersion='0.1.0-beta.8';
+const diagnosticsVersion='0.1.0-beta.9';
 let displayProfile;
 function readingIsFresh(address,reading) {
   const planned=reading?.period ?? session?.period ?? 500;
@@ -2574,8 +2640,7 @@ function updateControls() {
   forcedInputNodes.forEach(node=>{ node.disabled = !session?.inputSelectionReady || commandBusy; });
   $('applyInputs').disabled = !canTestInputs || !session.inputSelectionReady;
   $('restoreInputs').disabled = !canTestInputs || !(diForce&0x8000);
-  $('demoFault').hidden = session?.mode!=='demo';
-  $('demoFault').disabled = commandBusy;
+  $('demoFault').disabled = session?.mode!=='demo' || commandBusy;
   const reference = currentWord(2001);
   $('commandContext').textContent = !session ? 'Підключи ПЧ або запусти демо.' : !healthy ? (rsPermission===0 ? 'Керування RS заборонено ПЧ (PCH.040 = 0).' :
       $('arm').checked ? 'Команди призупинено до отримання свіжих даних ПЧ.' : 'Очікування свіжих даних і дозволу RS (PCH.040).') :
@@ -2638,9 +2703,10 @@ function updateReadouts() {
     const unit = physicalDisplayUnit(signal);
     const value = displayValue(signal,reading?.value);
     const stale=Boolean(reading && !readingIsFresh(address,reading));
-    signal.output.textContent = Number.isFinite(value) ? numberText(value)+(unit ? ' '+unit : '') : '—';
+    const text=Number.isFinite(value) ? numberText(value)+(unit ? ' '+unit : '') : '—';
+    signal.output.textContent = text;
     signal.output.dataset.stale = String(stale);
-    signal.output.title = stale ? 'Застарілі дані від '+clock(reading.time) : signal.meta.textContent;
+    signal.output.title = text+' · '+(stale ? 'Застарілі дані від '+clock(reading.time) : signal.meta.textContent);
   }
   $('retention').textContent = trimmed ? 'Збережено останні 12 000 циклів. CSV містить доступну історію сеансу.' :
     'Історія поточного сеансу зберігається в пам’яті вкладки.';
@@ -2924,7 +2990,6 @@ function newSession(mode,log=mode==='real' ? createSerialDiagnostics() : null) {
   resetParameterValues();
   demonstration = mode==='demo' ? {manual:false,running:false,fault:false,frequency:30,output:0,channel:1,pid:60,block:0,force:0,inputs:0} : null;
   $('arm').checked = false;
-  commandFeedback('');
   lastGood = null;
   latest.clear();
   history.length=0;
@@ -3039,7 +3104,7 @@ function updatePollUI() {
   const manual = $('pollMode').value==='manual';
   const field = $('period');
   const {min,max} = manualPollBounds(configuration);
-  $('manualPoll').hidden = field.disabled = !manual;
+  field.disabled = !manual;
   field.min = min;
   field.max = max;
   if (document.activeElement!==field || !manual) field.value = normalizeManualPeriod(preferredManualPeriod,{min,max});
@@ -3222,9 +3287,12 @@ function demoWords(elapsed,signals) {
   return words;
 }
 function commandFeedback(message,tone='') {
-  $('dismissCommandResult').hidden = !message;
-  $('commandResult').textContent = message;
-  $('commandResult').dataset.tone = tone;
+  const result=$('commandResult');
+  if (result.textContent!==message) {
+    result.textContent=message;
+    result.scrollTop=0;
+  }
+  result.dataset.tone=tone;
 }
 function waitForPoll(ms) {
   if (ms<=0 || queuedCommand) return Promise.resolve();
@@ -3441,7 +3509,6 @@ function showPlanOutcome(command,results,failure) {
     item.textContent = parameterCatalog.get(address).id+' · '+step.expected+' → '+step.word+' · '+label[status];
     return item;
   }));
-  $('parameterOutcomePanel').hidden = false;
   const count = results.filter(row=>row.status==='confirmed').length;
   parameterFeedback('Підтверджено '+count+' із '+results.length+'. '+(failure?.message || 'План виконано.'),failure ? 'bad' : 'good');
 }
@@ -3715,12 +3782,11 @@ function updateParameterControls() {
     read.disabled = !canRead;
     scan.disabled = !canRead || Boolean(parameterGroupScan || parameterMapJob);
   }
-  $('stopParameterScan').hidden = !parameterGroupScan;
+  $('stopParameterScan').disabled = !parameterGroupScan;
   const writable = canWriteParameters();
   $('writeAllParameters').disabled = !writable || !parameterDrafts.size;
   updateParameterMapControls();
-  $('cancelParameterBatch').hidden = !parameterBatchActive;
-  $('cancelParameterBatch').disabled = parameterBatchCancelled;
+  $('cancelParameterBatch').disabled = !parameterBatchActive || parameterBatchCancelled;
   $('parameterDraftCount').textContent = parameterDrafts.size ? 'Змінено: '+parameterDrafts.size : '';
   for (const [address,{spec,input,button,note}] of parameterRowNodes) {
     if (!input) continue;
@@ -3744,6 +3810,7 @@ function refreshParameterRows() {
 }
 function renderParameters(section) {
   const {body,group,page,previous,next,pageLabel} = section;
+  section.pendingScanPage = undefined;
   section.rendered = true;
   body.replaceChildren();
   for (const [address,{spec}] of parameterRowNodes) if (spec.group===group) parameterRowNodes.delete(address);
@@ -3751,7 +3818,9 @@ function renderParameters(section) {
     const row = body.insertRow();
     row.insertCell().textContent = spec.id;
     row.insertCell().textContent = spec.name;
-    const value = row.insertCell();
+    const value = document.createElement('span');
+    value.className='readout-slot parameter-value';
+    row.insertCell().append(value);
     const edit = row.insertCell();
     const actions = row.insertCell();
     let input,button,note;
@@ -3778,6 +3847,7 @@ function renderParameters(section) {
       edit.append(input);
       if (spec.group===6) {
         note = document.createElement('small');
+        note.className='readout-slot parameter-note';
         edit.append(note);
       }
       button = document.createElement('button');
@@ -3995,10 +4065,19 @@ function finishParameterGroupScan(scan,cancelled) {
   for (const [address,error] of failed) {
     if (parameterCatalog.has(address)) parameterValues.set(address,{error});
   }
-  if (anchor!==undefined) {
-    section.page = Math.floor(selectedParameterGroup(section.group).findIndex(spec=>spec.address===anchor)/parameterPageSize);
+  if (discovered || !section.rendered) {
+    const page=anchor===undefined ? section.page :
+      Math.floor(selectedParameterGroup(section.group).findIndex(spec=>spec.address===anchor)/parameterPageSize);
+    if (section.body.contains(document.activeElement)) {
+      section.pendingScanPage=page;
+      refreshParameterRows();
+    } else {
+      section.page=page;
+      renderParameters(section);
+    }
+  } else {
+    refreshParameterRows();
   }
-  renderParameters(section);
   groupScanFeedback('Група '+section.group+' · '+(cancelled ? 'зупинено' : 'перевірку завершено')+
     ' · перевірено '+done+' із 255 · доступні '+words.size+' · додано '+discovered+
     ' · недоступні '+unavailable+' · помилки обміну '+errors+'.',errors ? 'bad' : 'good');
@@ -4018,6 +4097,11 @@ function createParameterGroup(group,title) {
   contents.querySelector('.parameter-table').setAttribute('aria-label','Параметри групи '+group);
   const [read,scan,previous,next] = contents.querySelectorAll('button');
   const section = {group,details,read,scan,previous,next,body:contents.querySelector('tbody'),pageLabel:contents.querySelector('small'),page:0};
+  section.body.addEventListener('focusout',event=>{
+    if (section.pendingScanPage===undefined || section.body.contains(event.relatedTarget)) return;
+    section.page=section.pendingScanPage;
+    renderParameters(section);
+  });
   parameterGroupNodes.set(group,section);
   details.append(contents);
   $('parameterGroups').append(details);
@@ -4072,7 +4156,7 @@ function initParameterPanel() {
     renderParameters(section);
     if (session?.mode==='real') pendingParameterAddress = address;
     queueParameterRead([address]);
-    const row = parameterRowNodes.get(address).value.parentElement;
+    const row = parameterRowNodes.get(address).value.closest('tr');
     row.tabIndex = -1;
     row.focus();
     row.scrollIntoView({block:'nearest'});
@@ -4111,18 +4195,17 @@ function updateParameterMapControls() {
   const connected = session?.mode==='real';
   const available = Boolean(parameterMap);
   $('readParameterMap').disabled = !connected || active || commandBusy || Boolean(parameterGroupScan);
-  $('stopParameterMap').hidden = !active;
+  $('stopParameterMap').disabled = !active;
   $('importParameterMap').disabled = active || commandBusy;
   $('saveParameterMap').disabled = !available;
   $('saveReadableMap').disabled = $('saveWordMap').disabled = !available;
   $('compareParameterMap').disabled = !parameterMap?.parameters.length || !connected || active || commandBusy || Boolean(parameterGroupScan);
   $('restoreParameterMap').disabled = !parameterMapComparison?.changes.length || parameterMapComparison.reasons.length>0 ||
     parameterMapComparison.session!==session || !canWriteParameters();
-  $('savePartialMap').hidden = !partialParameterMap;
+  $('savePartialMap').disabled = !partialParameterMap;
   $('restoreMode').disabled = $('parameterMapVariant').disabled = active || commandBusy;
   if (parameterMap!==describedParameterMap) {
     describedParameterMap = parameterMap;
-    $('parameterMapPreview').hidden=!available;
     renderParameterMapPreview();
     const words = parameterWordIndex(parameterMap);
     const writable = parameterMap.parameters.filter(({address,word})=>mapRestoreInput(address,word,id=>words.get(id))!==undefined).length;
@@ -4228,7 +4311,6 @@ function finishParameterMapJob(job,cancelled) {
 function clearParameterMapComparison() {
   parameterMapComparison = null;
   $('parameterCompatibility').textContent = '';
-  $('parameterMapDifferences').hidden = true;
   $('parameterMapDiffList').replaceChildren();
   $('restoreSelection').replaceChildren();
 }
@@ -4323,7 +4405,6 @@ function finishParameterMapComparison(job) {
     item.textContent = line;
     list.append(item);
   }
-  $('parameterMapDifferences').hidden = !differences.length;
   $('parameterCompatibility').textContent = [...reasons,...warnings].join('. ');
   parameterMapFeedback(detail,reasons.length ? 'bad' : 'good');
   updateParameterMapControls();
@@ -4670,7 +4751,7 @@ function createTrendNavigation(panel,windowSize,position,getBounds,paint) {
     const bounds = getBounds();
     canvas.classList.toggle('trend-navigable',Boolean(bounds && bounds.end-bounds.start>1000));
     if (!bounds) {
-      position.hidden = true;
+      position.disabled = true;
       return;
     }
     const {start,end} = bounds;
@@ -4678,7 +4759,7 @@ function createTrendNavigation(panel,windowSize,position,getBounds,paint) {
     const duration = Math.min(span,customDuration ?? (Number(windowSize.value)*1000 || span));
     const right = Math.min(end,Math.max(start+duration,rightEdge ?? end));
     const showPosition = duration<end-start;
-    if (position.hidden===showPosition) position.hidden = !showPosition;
+    if (position.disabled===showPosition) position.disabled = !showPosition;
     if (showPosition) {
       if (Number(position.min)!==duration) position.min = duration;
       if (Number(position.max)!==end-start) position.max = end-start;
@@ -4721,7 +4802,7 @@ function createTrendNavigation(panel,windowSize,position,getBounds,paint) {
   canvas.addEventListener('pointerdown',event => {
     const current = range();
     const view = panel.view;
-    if (event.button!==0 || !event.isPrimary || !current || !view || position.hidden ||
+    if (event.button!==0 || !event.isPrimary || !current || !view || position.disabled ||
       event.offsetX<view.origin || event.offsetX>view.end) return;
     drag = {id:event.pointerId,x:event.clientX,right:current.right,msPerPixel:current.duration/(view.end-view.origin)};
     canvas.setPointerCapture(event.pointerId);
@@ -5303,7 +5384,6 @@ $('arm').addEventListener('change',() => {
 $('startDrive').addEventListener('click',() => requestCommand('start'));
 $('stopDrive').addEventListener('click',() => requestCommand('stop'));
 $('resetFault').addEventListener('click',() => requestCommand('reset'));
-$('dismissCommandResult').addEventListener('click',()=>commandFeedback(''));
 $('frequency').addEventListener('invalid',event=>{
   event.preventDefault();
   const field=event.target;
