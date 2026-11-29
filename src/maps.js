@@ -43,7 +43,7 @@ function parseParameterMap(json) {
 }
 
 // У v1 лічильники стосуються всієї карти. Відновити адреси пропусків із них неможливо.
-const mapRules=typeof module==='undefined'?{encodeParameter,plcPortContext,restoreInput}:{...require('./parameters.js')};
+const mapRules=typeof module==='undefined'?{plcPortContext,restoreInput}:require('./parameters.js');
 const mapReadStatuses=['unavailable','unread','error'];
 const stateLabels={read:'Зчитано',prepared:'Підготовлено офлайн',edited:'Змінено офлайн',removed:'Вилучено',absent:'Відсутній запис',
   unavailable:'Недоступний (02)',unread:'Не читався',error:'Помилка читання'};
@@ -77,10 +77,6 @@ function validateMapDetails(map,result,seen){
     result.unread=result.readStates.length-result.unavailable;
   }
 }
-function emptyOfflineMap(){
-  return {format:parameterMapKind,version:2,model:'MFC710',firmware:null,variant:null,slave:null,
-    createdAt:null,complete:false,origin:'offline',parameters:[],readStates:[],edits:[],unavailable:0,unread:0};
-}
 function mapStates(map){
   const states=new Map((map.readStates || []).map(({address,status})=>[address,{status}]));
   const edits=new Map((map.edits || []).map(e=>[e.address,e.before]));
@@ -91,63 +87,39 @@ function mapStates(map){
   for(const [address] of edits) if(!states.has(address)) states.set(address,{status:'removed'});
   return states;
 }
-function offlineCopy(map=emptyOfflineMap()){
-  const states=mapStates(map);
-  const original=new Map(states);
-  for(const {address,before} of map.edits || []){
-    if(before.status==='absent') original.delete(address);
-    else original.set(address,{...before});
-  }
-  return {source:map,original,states};
-}
-function changeOffline(copy,spec,input){
-  const word=mapRules.encodeParameter(spec,input,id=>copy.states.get(id)?.word);
-  if(word===undefined || !mapAddressAllowed(spec.address)) throw Error('Значення, крок або роль входу не підтримуються.');
-  const before=copy.original.get(spec.address);
-  copy.states.set(spec.address,before?.word===word?before:{status:before?.word===undefined?'prepared':'edited',word});
-}
-function undoOffline(copy,address){
-  if(copy.original.has(address)) copy.states.set(address,copy.original.get(address));
-  else copy.states.delete(address);
-}
-function removeOffline(copy,address){
-  if(copy.original.has(address)) copy.states.set(address,{status:'removed'});
-  else copy.states.delete(address);
-}
-function exportOffline(copy){
-  const map={...copy.source,version:2,origin:'offline',complete:false,legacyCounts:copy.source.version===1 || copy.source.legacyCounts===true,
-    createdAt:copy.source.createdAt || new Date().toISOString(),parameters:[],readStates:[],edits:[]};
-  for(const [address,state] of [...copy.states].sort(([a],[b])=>a-b)){
-    if(state.word!==undefined) map.parameters.push({address,word:state.word});
-    else if(mapReadStatuses.includes(state.status)) map.readStates.push({address,status:state.status});
-    if(['prepared','edited','removed'].includes(state.status)) map.edits.push({address,before:copy.original.get(address) || {status:'absent'}});
-  }
-  return parseParameterMap(JSON.stringify(map));
-}
 function compatibilityProfile(map){
   return {model:map.model,firmware:map.firmware ?? null,variant:map.variant ?? null,options:map.options ?? null,
     get identified(){return registerWord(this.firmware) && [400,500,690].includes(this.variant);}};
 }
-function sameMapProfile(a,b){
-  return compatibilityProfile(a).identified && compatibilityProfile(b).identified && a.firmware===b.firmware && a.variant===b.variant &&
-    JSON.stringify(a.options ?? null)===JSON.stringify(b.options ?? null);
+function compareMapProfiles(a,b){
+  if ((a.firmware!=null && b.firmware!=null && a.firmware!==b.firmware) ||
+      (a.variant!=null && b.variant!=null && a.variant!==b.variant) ||
+      (a.options!=null && b.options!=null && JSON.stringify(a.options)!==JSON.stringify(b.options))) return 'different';
+  if (!compatibilityProfile(a).identified || !compatibilityProfile(b).identified ||
+      (a.options==null)!==(b.options==null)) return 'unknown';
+  return 'matching';
 }
-const comparisonLabels={equal:'Однакові',different:'Різні',missingA:'Відсутній у A',missingB:'Відсутній у B',
-  unread:'Не читався',error:'Помилка читання',unavailable:'Недоступний',format:'Формати різні або непідтверджені',uncertain:'Сумісність невизначена'};
+const comparisonLabels={equal:'Підтверджений збіг',different:'Підтверджена відмінність',missingA:'Відсутній у A',missingB:'Відсутній у B',
+  missingBoth:'Відсутній в обох',unread:'Не читався',error:'Помилка читання',unavailable:'Недоступний',
+  format:'Формат або контекст не підтверджено',uncertain:'Зіставність профілів не підтверджено'};
+const rawComparisonLabels={equal:'Слова збігаються',different:'Слова різні',missing:'Бракує слова'};
+const mapProfileLabels={matching:'Дані профілів збігаються',different:'Дані профілів різні',unknown:'Невизначені дані профілю'};
 function compareMaps(a,b,specs,describe){
   const left=mapStates(a),right=mapStates(b);
+  const profileStatus=compareMapProfiles(a,b);
   return [...new Set([...left.keys(),...right.keys()])].sort((x,y)=>x-y).map(address=>{
     const spec=specs.get(address),x=left.get(address),y=right.get(address);
     const rawEqual=x?.word!==undefined && y?.word!==undefined ? x.word===y.word : null;
+    const rawStatus=rawEqual===null?'missing':rawEqual?'equal':'different';
     const form=spec?.displayFormat || spec?.format;
     const valueA=x?.word===undefined?'':describe?.(spec,x.word,id=>left.get(id)?.word,a.firmware);
     const valueB=y?.word===undefined?'':describe?.(spec,y.word,id=>right.get(id)?.word,b.firmware);
     const unit=form?.unit || '';
     let status;
-    if(!x || x.status==='removed') status=!y || y.status==='removed'?'uncertain':'missingA';
+    if(!x || x.status==='removed') status=!y || y.status==='removed'?'missingBoth':'missingA';
     else if(!y || y.status==='removed') status='missingB';
     else if(x.word===undefined || y.word===undefined) status=['error','unavailable','unread'].find(s=>x.status===s || y.status===s) || 'uncertain';
-    else if(!sameMapProfile(a,b)) status='uncertain';
+    else if(profileStatus!=='matching') status='uncertain';
     else {
       const port=mapRules.plcPortContext(spec,id=>left.get(id)?.word);
       const compatible=port?!port.reason && port.fn===right.get(port.base)?.word:spec?.confirmation==='confirmed';
@@ -155,15 +127,29 @@ function compareMaps(a,b,specs,describe){
         mapRules.restoreInput(spec,y.word,id=>right.get(id)?.word)!==undefined;
       status=valid?(rawEqual?'equal':'different'):'format';
     }
-    return {address,id:spec?.id || Math.floor((address-40000)/1000)+'.'+address%1000,name:spec?.name || '',a:x,b:y,rawEqual,status,unit,valueA,valueB};
+    return {address,id:spec?.id || Math.floor((address-40000)/1000)+'.'+address%1000,name:spec?.name || '',a:x,b:y,rawEqual,rawStatus,status,profileStatus,unit,valueA,valueB};
   });
+}
+function comparisonCounts(rows){
+  const counts={rawEqual:0,rawDifferent:0,rawMissing:0,semanticEqual:0,semanticDifferent:0,semanticUnknown:0};
+  for(const row of rows){
+    if(row.rawEqual===null) counts.rawMissing++;
+    else if(row.rawEqual) counts.rawEqual++;
+    else counts.rawDifferent++;
+    if(row.status==='equal') counts.semanticEqual++;
+    else if(row.status==='different') counts.semanticDifferent++;
+    else counts.semanticUnknown++;
+  }
+  return counts;
 }
 function csvRows(rows){
   return rows.map(row=>row.map(v=>'"'+String(v ?? '').replaceAll('"','""')+'"').join(';')).join('\r\n')+'\r\n';
 }
 function comparisonCsv(rows){
-  return csvRows([['Параметр','Регістр','Назва','Слово A','Слово B','Стан A','Стан B','Збіг слів','Порівняння','Одиниця','Значення A','Значення B'],
+  return csvRows([['Параметр','Регістр','Назва','Слово A','Слово B','Стан A','Стан B','Збіг слів','Порівняння','Одиниця','Значення A','Значення B',
+    'Сирі слова','Дані профілів'],
     ...rows.map(r=>[r.id,r.address,r.name,r.a?.word,r.b?.word,stateLabels[r.a?.status || 'absent'],stateLabels[r.b?.status || 'absent'],
-      r.rawEqual===null?'':r.rawEqual?'Так':'Ні',comparisonLabels[r.status],r.unit,r.valueA,r.valueB])]);
+      r.rawEqual===null?'':r.rawEqual?'Так':'Ні',comparisonLabels[r.status],r.unit,r.valueA,r.valueB,
+      rawComparisonLabels[r.rawStatus],mapProfileLabels[r.profileStatus]])]);
 }
-if(typeof module!=='undefined') module.exports={parseParameterMap,emptyOfflineMap,offlineCopy,changeOffline,undoOffline,removeOffline,exportOffline,mapStates,compareMaps,comparisonCsv,compatibilityProfile};
+if(typeof module!=='undefined') module.exports={parseParameterMap,mapStates,compareMaps,comparisonCounts,comparisonCsv,compatibilityProfile};

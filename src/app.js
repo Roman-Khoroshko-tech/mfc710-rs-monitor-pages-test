@@ -98,7 +98,7 @@ let source = null;
 let sessionMode = null;
 let lastGood = null;
 let diagnostics = null;
-const diagnosticsVersion='0.1.0-beta.7';
+const diagnosticsVersion='0.1.0-beta.8';
 let displayProfile;
 function readingIsFresh(address,reading) {
   const planned=reading?.period ?? session?.period ?? 500;
@@ -152,9 +152,10 @@ function decode(signal,raw) {
   return raw;
 }
 function status(message,tone='',detail='') {
-  $('status').textContent = message;
-  $('status').dataset.tone = tone;
-  $('detail').textContent = detail;
+  const label=$('status'),description=$('detail');
+  if (label.textContent!==message) label.textContent=message;
+  if (label.dataset.tone!==tone) label.dataset.tone=tone;
+  if (description.textContent!==detail) description.textContent=detail;
 }
 function updateControls() {
   $('connect').disabled = connecting || closing || Boolean(session);
@@ -172,7 +173,6 @@ function updateControls() {
   const rsStart = Boolean(mode & 0x1000);
   const rsFrequency = Boolean(mode & 0x2000);
   const scale = speedScale(currentWord(41020));
-  const unit = scale===1 ? 'об/хв' : 'Гц';
   const control = currentWord(2000);
   const diForce = currentWord(2003);
   const idle = currentWord(1061)===0 && !(control&0x8000);
@@ -187,13 +187,18 @@ function updateControls() {
     control&blockMask ? 'Стоп знімає команду пуску. Для зняття RS-блокування відкрий «Додаткове керування».' : '';
   $('resetFault').disabled = !armed || !currentWord(1063) || currentWord(1061)!==0 || currentWord(2000)===undefined || Boolean(currentWord(2000)&0x8000);
   const limit = currentWord(1189);
-  const max = scale===1 ? 5000 : limit>0 ? Math.min(500,limit/10) : 500;
-  $('driveUnit').textContent = unit;
+  if (session && (scale===1 || (scale===10 && limit>0))) session.frequencyLimits={scale,limit};
+  const displayedScale=session?.frequencyLimits?.scale;
+  const displayedLimit=session?.frequencyLimits?.limit;
+  const max = displayedScale===1 ? 5000 : displayedLimit>0 ? Math.min(500,displayedLimit/10) : 500;
+  const unit=displayedScale===1 ? 'об/хв' : displayedScale===10 ? 'Гц' : '—';
+  if ($('driveUnit').textContent!==unit) $('driveUnit').textContent=unit;
   if ($('frequency').max!==String(max)) $('frequency').max = max;
-  const frequencyStep=scale===1 ? '1' : '0.1';
+  const frequencyStep=displayedScale===1 ? '1' : '0.1';
   if ($('frequency').step!==frequencyStep) $('frequency').step=frequencyStep;
-  $('frequency').disabled = $('direction').disabled = $('setFrequency').disabled = !armed || !rsFrequency || Boolean(mode&0xc000) || !scale || (scale===10 && !(limit>0));
-  $('pid').disabled = $('setPid').disabled = !armed || !(currentWord(2005)&0x10);
+  $('frequency').disabled = $('direction').disabled = $('pid').disabled = !session;
+  $('setFrequency').disabled = !armed || !rsFrequency || Boolean(mode&0xc000) || !scale || (scale===10 && !(limit>0));
+  $('setPid').disabled = !armed || !(currentWord(2005)&0x10);
   const targetChannel = {1:'B',2:'A'}[mode&3];
   $('switchChannel').textContent = targetChannel ? 'Перемкнути на '+targetChannel : 'Перемкнути A/B';
   $('switchChannel').disabled = !armed || !idle || !targetChannel || !abReady(currentWord(42001),currentWord(42004),currentWord(42005));
@@ -212,17 +217,30 @@ function updateControls() {
   $('clearBlock').disabled = !session || Boolean(unblockReason);
   unblockContext.textContent = unblockReason;
   const canForce = armed && idle && control!==undefined;
-  for (const id of ['forceStart','forceSpeed','forcePid','applyForce']) $(id).disabled = !canForce;
+  if (session && $('forcePanel').open) {
+    if (!session.forceSelectionReady && control!==undefined) {
+      showForceSelection(control);
+      session.forceSelectionReady=true;
+    }
+    if (!session.inputSelectionReady && diForce!==undefined) {
+      forcedInputNodes.forEach((node,index)=>{node.checked=Boolean(diForce&(1<<index));});
+      session.inputSelectionReady=true;
+    }
+  }
+  for (const id of ['forceStart','forceSpeed','forcePid']) $(id).disabled = !session?.forceSelectionReady || commandBusy;
+  $('applyForce').disabled = !canForce || !session.forceSelectionReady;
   const canTestInputs = canForce && Boolean(control&blockMask) && Boolean(currentWord(1073)) && diForce!==undefined;
-  forcedInputNodes.forEach(node=>{ node.disabled = !canTestInputs; });
-  $('applyInputs').disabled = !canTestInputs;
+  forcedInputNodes.forEach(node=>{ node.disabled = !session?.inputSelectionReady || commandBusy; });
+  $('applyInputs').disabled = !canTestInputs || !session.inputSelectionReady;
   $('restoreInputs').disabled = !canTestInputs || !(diForce&0x8000);
   $('demoFault').hidden = session?.mode!=='demo';
   $('demoFault').disabled = commandBusy;
   const reference = currentWord(2001);
   $('commandContext').textContent = !session ? 'Підключи ПЧ або запусти демо.' : !healthy ? (rsPermission===0 ? 'Керування RS заборонено ПЧ (PCH.040 = 0).' :
       $('arm').checked ? 'Команди призупинено до отримання свіжих даних ПЧ.' : 'Очікування свіжих даних і дозволу RS (PCH.040).') :
-    'Задано через RS: '+(reference===undefined || !scale ? '—' : numberText(signed(reference)/scale)+' '+unit);
+    '';
+  $('rsReference').textContent='Завдання RS (2001): '+(reference===undefined || !scale ? '—' :
+    numberText(signed(reference)/scale)+' '+(scale===1 ? 'об/хв' : 'Гц'));
   $('pidContext').textContent = 'Задатчик ПІД RS: '+(currentWord(2002)===undefined ? '—' : numberText(currentWord(2002)/10)+' %');
   updateParameterControls();
 }
@@ -511,7 +529,7 @@ function applyScales() {
   $('scaleDialog').close();
 }
 function clearHistory() {
-  if (diagnostics && history.length) {
+  if (diagnostics?.monitoring && history.length) {
     diagnostics.cleared+=history.length;
     diagnostics.event('history-cleared',{count:history.length});
   }
@@ -531,14 +549,20 @@ function setPause(on) {
   $('pause').setAttribute('aria-pressed',String(on));
   requestPlots();
 }
-function newSession(mode) {
+function createSerialDiagnostics() {
   const baudRate=Number($('baud').value);
-  diagnostics=mode==='real' ? new SessionDiagnostics(crypto.randomUUID(),{unit:Number($('address').value),
-    baudRate,dataBits:8,stopBits:2,parity:'none',flowControl:'none',minSilenceMs:rtuSilence(baudRate)}) : null;
+  const id=crypto.randomUUID?.() ?? Date.now()+'-'+performance.now().toFixed(3);
+  const log=new SessionDiagnostics(id,{unit:$('address').valueAsNumber,
+    baudRate,dataBits:8,stopBits:2,parity:'none',flowControl:'none',minSilenceMs:rtuSilence(baudRate)});
+  log.profileSequence=0;
+  log.cleared=0;
+  log.detail=$('diagnosticFrames').checked;
+  return log;
+}
+function newSession(mode,log=mode==='real' ? createSerialDiagnostics() : null) {
+  diagnostics=log;
   if (diagnostics) {
-    diagnostics.profileSequence=0;
-    diagnostics.cleared=0;
-    diagnostics.detail=$('diagnosticFrames').checked;
+    diagnostics.monitoring=true;
     diagnostics.event('session-open');
     diagnostics.visibilityChanged(document.visibilityState);
     if (source instanceof SerialRtu) source.diagnostics=diagnostics;
@@ -702,34 +726,66 @@ function trackPoll(configuration,ended) {
 function serialAvailable() {
   return window.isSecureContext && typeof navigator.serial?.requestPort==='function';
 }
+const serialStages={
+  availability:'Доступ до Web Serial',requestPort:'Вибір COM-порту',open:'Відкриття COM-порту (port.open())',
+  streams:'Створення потоків читання й запису'
+};
 async function connect() {
-  if (!serialAvailable()) {
-    status('Доступ до COM-порту недоступний','bad','Відкрий файл у настільному Chrome або Edge чи відкрий сторінку через HTTPS. Перевір дозволи браузера. Демо доступне.');
-    return;
-  }
-  if (!$('address').reportValidity()) return;
-  const unit = $('address').valueAsNumber;
-  const baudRate = Number($('baud').value);
+  if (connecting || closing || session || !$('address').reportValidity()) return;
+  const log=diagnostics=createSerialDiagnostics();
+  const {unit,minSilenceMs,...options}=log.serial;
+  log.portState='not-opened';
+  log.event('connection-attempt',{secureContext:window.isSecureContext});
   connecting = true;
   updateControls();
   let port;
-  let opened = false;
+  let stage='availability';
+  const begin=next=>{
+    stage=next;
+    log.event('connection-stage',{stage,result:'pending'});
+    status(serialStages[stage]+'…');
+    updateDiagnostics();
+  };
+  const complete=(fields={})=>log.event('connection-stage',{stage,result:'ok',...fields});
   try {
+    begin('availability');
+    if (!serialAvailable()) throw new DOMException('Відкрий файл у настільному Chrome або Edge чи відкрий сторінку через HTTPS. Перевір дозволи браузера.','NotSupportedError');
+    complete();
+    begin('requestPort');
     port = await navigator.serial.requestPort();
-    await port.open({baudRate,dataBits:8,stopBits:2,parity:'none',flowControl:'none'});
-    opened = true;
-    source = new SerialRtu(port,unit,baudRate,message => stopSession(message),address=>Boolean(parameterCatalog.get(address)?.format));
-    const current = newSession('real');
-    status('COM-порт відкрито','','Пробне читання регістра 2006…');
-    run(current);
+    const info=port.getInfo?.();
+    complete({usbVendorId:info?.usbVendorId,usbProductId:info?.usbProductId});
+    begin('open');
+    await port.open(options);
+    log.portState='open';
+    complete();
+    begin('streams');
+    source = new SerialRtu(port,unit,options.baudRate,message => stopSession(message),address=>Boolean(parameterCatalog.get(address)?.format));
+    complete();
   } catch (error) {
-    if (opened) await port.close().catch(()=>{});
-    status(error.name==='NotFoundError' ? 'Порт не вибрано' : 'Не вдалося відкрити COM-порт','bad',
-      error.name==='NotFoundError' ? 'Під’єднай адаптер і вибери його в діалозі браузера.' : error.message);
+    const cancelled=stage==='requestPort' && error.name==='NotFoundError';
+    log.event('connection-stage',{stage,result:cancelled?'not-selected':'error',errorName:error.name,errorMessage:error.message});
+    if (log.portState==='open') {
+      try {
+        await port.close();
+        log.portState='closed';
+      } catch (closeError) {
+        log.portState='close-failed';
+        log.event('port-close-error',{errorName:closeError.name,errorMessage:closeError.message});
+      }
+    }
+    log.closed=true;
+    status(cancelled ? 'Порт не вибрано' : serialStages[stage]+' · відмова','bad',
+      cancelled ? 'Під’єднай адаптер і вибери його в діалозі браузера.' : error.name+' · '+error.message);
+    updateDiagnostics();
+    return;
   } finally {
     connecting = false;
     updateControls();
   }
+  const current=newSession('real',log);
+  status('COM-порт відкрито','','Пробне читання FC03 регістра 2006…');
+  run(current);
 }
 async function stopSession(message) {
   if (!session) return;
@@ -739,6 +795,7 @@ async function stopSession(message) {
     if(message) log.counters.disconnect++;
     log.event('session-close',{reason:message || 'operator'});
     log.closed=true;
+    log.portState=previous ? 'closing' : 'closed';
     if (log.inFlight) {
       const {cycle,signals,words}=log.inFlight;
       cycle.reason=message ? 'disconnect' : 'session-ended';
@@ -773,11 +830,17 @@ async function stopSession(message) {
   let closeError;
   try {
     if (previous) await previous.close();
+    if (log) log.portState='closed';
   } catch (error) {
     closeError = error;
+    if (log) {
+      log.portState='close-failed';
+      log.event('port-close-error',{errorName:error.name,errorMessage:error.message});
+    }
   } finally {
     closing = false;
     updateControls();
+    if (log) updateDiagnostics();
     if (closeError && !message) status('COM-порт закрито з помилкою','bad',closeError.message);
   }
 }
@@ -798,13 +861,15 @@ function demoWords(elapsed,signals) {
   const block = sim?.block ?? 0;
   const pid = sim?.pid ?? 60;
   const voltage = digit(Math.abs(frequency)*8);
-  const known = new Map([[40005,target],[40004,digit(frequency)],[40008,voltage],[40007,digit(current)],[40030,pid],[40031,digit(feedback)],
+  const reference=sim?.manual ? sim.frequency : target;
+  const rsReference=Math.round(reference*10)&0xffff;
+  const known = new Map([[40005,reference],[40004,digit(frequency)],[40008,voltage],[40007,digit(current)],[40030,pid],[40031,digit(feedback)],
     [1001,Number(running)],[1002,Number(t>11 && t<27)],[1003,0],[1004,0],[1005,0],[1006,1],
     [1040,1],[1061,Number(running)],[1062,1-fault],[1063,fault],[1065,Number(t>26 && t<29)],
     [1073,Number(Boolean(block))],[1081,Number(running)],[1082,1-fault],[1083,fault],[1084,0],
     [1134,Math.round(feedback*10)],[1135,450],[1136,320],[40043,Math.round(Math.abs(frequency)*20)],[40044,Math.round(current*40)],
     [1189,500],[1206,fault?5:0],[1207,0],[2000,(running?0x8000:0)|block|(sim?.force ?? 0)],
-    [2001,Math.round((sim?.frequency ?? 30)*10)&0xffff],[2002,Math.round(pid*10)],[2003,sim?.inputs ?? 0],
+    [1139,rsReference],[2001,rsReference],[2002,Math.round(pid*10)],[2003,sim?.inputs ?? 0],
     [2004,0x3000|(sim?.channel ?? 1)],[2005,0x10],[2006,Number(running)|(block?4:0)|(frequency<0?0x4000:0)],
     [41020,0],[42001,384],[42004,32],[42005,32],
     [1156,Math.round(voltage*2.5)],
@@ -1321,7 +1386,7 @@ function updateParameterControls() {
     const enabled = writable && parameterValues.get(address)?.word!==undefined;
     const draftPort = plcPortContext(spec,draftFunctionWord);
     const currentPort = plcPortContext(spec,cachedParameterWord);
-    input.disabled = !enabled || Boolean(draftPort?.reason && !parameterDrafts.has(address));
+    input.disabled = session?.mode!=='real' || commandBusy;
     button.disabled = !enabled || Boolean(currentPort?.reason) || (spec.group===6 && cachedParameterWord(plcEnableAddress)!==0);
     if (note) {
       const reason = draftPort?.reason || (currentPort?.reason && !draftPort?.reason ? 'Зміна доступна в пакеті з новою функцією.' : '');
@@ -1716,6 +1781,8 @@ function updateParameterMapControls() {
   $('restoreMode').disabled = $('parameterMapVariant').disabled = active || commandBusy;
   if (parameterMap!==describedParameterMap) {
     describedParameterMap = parameterMap;
+    $('parameterMapPreview').hidden=!available;
+    renderParameterMapPreview();
     const words = parameterWordIndex(parameterMap);
     const writable = parameterMap.parameters.filter(({address,word})=>mapRestoreInput(address,word,id=>words.get(id))!==undefined).length;
     $('parameterMapInfo').textContent = (parameterMap.origin==='offline'?'Офлайн-карта · ':'Карта ПЧ · ')+'у карті: '+parameterMap.parameters.length+' · мають підтверджений формат запису: '+writable+
@@ -1965,6 +2032,22 @@ function mapReportRows(map){
       writable:word!==undefined && mapRestoreInput(address,word,lookup)!==undefined};
   });
 }
+function renderParameterMapPreview(){
+  if (!$('parameterMapPreview').open || !parameterMap) return;
+  const body=$('parameterMapPreviewRows');
+  const items=mapReportRows(parameterMap);
+  body.replaceChildren();
+  if (!items.length) {
+    const cell=body.insertRow().insertCell();
+    cell.colSpan=6;
+    cell.textContent='Карта не містить записів.';
+    return;
+  }
+  for (const item of items) {
+    const row=body.insertRow();
+    for (const value of [item.id,item.name,item.word,item.value,item.status,item.original]) row.insertCell().textContent=value ?? '—';
+  }
+}
 function parameterMapCsv(map) {
   return csvRows([
     ['Модель',map.model],['Дата зчитування (UTC)',map.createdAt],['Адреса Modbus',map.slave],
@@ -2147,9 +2230,10 @@ function initParameterMap() {
   $('saveParameterMap').addEventListener('click',()=>downloadParameterMap('json'));
   $('saveReadableMap').addEventListener('click',()=>downloadParameterMap('csv'));
   $('saveWordMap').addEventListener('click',()=>downloadParameterMap('docx'));
+  $('parameterMapPreview').addEventListener('toggle',renderParameterMapPreview);
   const fileInput = $('parameterMapFile');
   $('importParameterMap').addEventListener('click',()=>fileInput.click());
-  fileInput.addEventListener('change',async ()=>{
+  fileInput.onchange=async ()=>{
     const file = fileInput.files[0];
     fileInput.value = '';
     if (!file) return;
@@ -2164,7 +2248,7 @@ function initParameterMap() {
     } catch (error) {
       parameterMapFeedback('Не вдалося відкрити карту. '+error.message,'bad');
     }
-  });
+  };
 }
 
 const resize = new ResizeObserver(() => requestPlots());
@@ -2554,7 +2638,7 @@ function diagnosticExport() {
   const log=diagnostics;
   if (!log) return null;
   const profiles=new Map();
-  const cycles=history.map((point,index)=>{
+  const cycles=(log.monitoring?history:[]).map((point,index)=>{
     const channels=point.profile?.channels || [];
     if (point.profile) profiles.set(point.profile.id,channels);
     return {cycle:point.cycle,profile:point.profile?.id,csvRow:index+2,trendUtc:new Date(point.time).toISOString(),
@@ -2568,9 +2652,9 @@ function diagnosticExport() {
   });
   const events=log.events.values();
   return {format:'mfc710-rs-diagnostics',version:1,appVersion:diagnosticsVersion,session:log.id,
-    serial:log.serial,device:{model:'MFC710',firmware:log.firmware ?? null},
+    serial:log.serial,connection:{portState:log.portState,initialProbe:log.initialProbe},device:{model:'MFC710',firmware:log.firmware ?? null},
     clock:{monoOrigin:log.origin,utcOrigin:new Date(log.utcOrigin).toISOString(),unit:'ms'},
-    csvChannels:[...sessionSignals.values()].map(s=>({address:s.address,unit:chartUnit(s)})),
+    csvChannels:log.monitoring ? [...sessionSignals.values()].map(s=>({address:s.address,unit:chartUnit(s)})) : [],
     poll:{mode:$('pollMode').value,slowPeriod:slowPollMaxAge,last:log.summary},profiles:Object.fromEntries(profiles),
     limits:{cycles:maxHistory,evictedCycles:log.evicted || 0,clearedCycles:log.cleared,firstCycle:cycles[0]?.cycle,
       lastCycle:cycles.at(-1)?.cycle,events:log.events.limit,evictedEvents:log.events.dropped,
@@ -2581,17 +2665,19 @@ function diagnosticExport() {
 function updateDiagnostics() {
   const log=diagnostics;
   $('diagnosticSave').disabled=!log;
-  $('diagnosticRetry').disabled=!log || log.closed;
+  $('diagnosticRetry').disabled=!session?.diagnostics || log.closed;
   if (!log) {
     $('diagnosticHealth').textContent='Очікування сеансу RS-485.';
     $('diagnosticStats').textContent=$('diagnosticLog').textContent='';
     return;
   }
   const summary=log.summary;
-  const fresh=[...selected.keys()].filter(a=>currentWord(a)!==undefined).length;
+  const fresh=log.monitoring ? [...selected.keys()].filter(a=>currentWord(a)!==undefined).length : 0;
   const errors=Object.entries(log.counters).filter(([k])=>['timeout','crc','format','exception','incomplete','ambiguous','io','closed'].includes(k)).reduce((n,[,v])=>n+v,0);
   const stamp=log.lastSuccess===undefined ? '—' : clock(log.at(log.lastSuccess),true);
-  $('diagnosticHealth').textContent=(log.closed ? 'Порт закритий' : 'Порт відкритий')+
+  const portLabels={'not-opened':'Порт ще не відкрито',open:'Порт відкритий',closing:'Закриття порту',
+    closed:'Порт закритий','close-failed':'Помилка закриття порту'};
+  $('diagnosticHealth').textContent=(portLabels[log.portState] ?? (log.closed ? 'Порт закритий' : 'Порт відкритий'))+
     ' · відповідь вузла у циклі '+(summary?.answered ? 'є' : '—')+' · актуальні '+fresh+'/'+selected.size+
     ' · отримано '+(summary?.valid ?? 0)+'/'+(summary?.scheduled ?? 0)+' · останній успішний обмін '+stamp+
     ' · транзакцій успішно '+log.counters.ok+' · помилок '+errors;
@@ -2604,7 +2690,8 @@ function updateDiagnostics() {
     ' · тайм-аути '+log.counters.timeout+' · CRC '+log.counters.crc+' · винятки '+log.counters.exception+
     ' · недоступні адреси '+log.isolation.unavailable.size+' · витіснено подій '+log.events.dropped;
   $('diagnosticLog').textContent=log.events.values().slice(-6).map(e=>
-    '#'+e.seq+' '+clock(log.at(e.mono),true)+' · '+e.type+(e.tx ? ' #'+e.tx+' FC'+e.fn+' @'+e.first : '')+
+    '#'+e.seq+' '+clock(log.at(e.mono),true)+' · '+e.type+(e.stage ? ' · '+(serialStages[e.stage] ?? 'Початковий FC03 @2006') : '')+
+    (e.tx ? ' #'+e.tx+' FC'+e.fn+' @'+e.first : '')+
     ' '+(e.result || e.reason || '')+(e.tabWasHidden ? ' · вкладку було приховано' : '')+
     (e.exceptionCode ? ' ('+e.exceptionCode+')' : '')).join('\n');
 }
@@ -2870,7 +2957,6 @@ $('arm').addEventListener('change',() => {
     demonstration.output = latest.get(40004)?.value ?? 0;
     demonstration.manual = true;
   }
-  if (!$('arm').checked) commandFeedback('');
   updateControls();
 });
 $('startDrive').addEventListener('click',() => requestCommand('start'));
@@ -2898,11 +2984,7 @@ const forceBoxes = [['forceStart',0x40],['forceSpeed',0x20],['forcePid',0x10]];
 function showForceSelection(word) {
   forceBoxes.forEach(([id,bit])=>{ $(id).checked = Boolean(word&bit); });
 }
-$('forcePanel').addEventListener('toggle',() => {
-  if (!$('forcePanel').open) return;
-  showForceSelection(currentWord(2000));
-  forcedInputNodes.forEach((node,index)=>{ node.checked = Boolean(currentWord(2003)&(1<<index)); });
-});
+$('forcePanel').addEventListener('toggle',updateControls);
 $('applyForce').addEventListener('click',() => requestCommand('force',forceBoxes.reduce((mask,[id,bit]) => mask|($(id).checked ? bit : 0),0)));
 $('applyInputs').addEventListener('click',() => requestCommand('inputs',forcedInputNodes.reduce((mask,node,index)=>mask|(node.checked ? 1<<index : 0),0)));
 $('restoreInputs').addEventListener('click',() => requestCommand('restore'));

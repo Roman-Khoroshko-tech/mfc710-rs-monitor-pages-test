@@ -303,8 +303,35 @@
       equal(calls,[[2006,1]]);
       equal(session===current,true);
       equal(diagnosticExport().serial.minSilenceMs,8);
+      const first=diagnosticExport().events.find(e=>e.type==='connection-stage' && e.stage==='probe');
+      equal([first?.result,first?.first,first?.count],['timeout',2006,1]);
+      equal(diagnosticExport().connection.initialProbe.result,'timeout');
       for (const part of ['FC03','2006','12','9600','timeout']) equal($('detail').textContent.includes(part),true);
     } finally {await stopSession();}
+  });
+  await test('Web Serial · JSON після відмови вибору порту, open() або створення потоків',async()=>{
+    await stopSession();
+    const original=Object.getOwnPropertyDescriptor(navigator,'serial');
+    try {
+      for(const [stage,name] of [['requestPort','NotFoundError'],['open','NetworkError'],['streams','TypeError']]){
+        const failure=new DOMException('Макет відмови',name);
+        let closed=0;
+        const port={open:async()=>{if(stage==='open') throw failure;},get readable(){throw failure;},
+          getInfo:()=>({usbVendorId:1027,usbProductId:24577}),close:async()=>{closed++;}};
+        Object.defineProperty(navigator,'serial',{configurable:true,value:{
+          requestPort:async()=>{if(stage==='requestPort') throw failure;return port;}
+        }});
+        await connect();
+        const json=diagnosticExport(),last=json?.events.filter(e=>e.type==='connection-stage').at(-1);
+        equal([last?.stage,last?.errorName,last?.errorMessage],[stage,name,'Макет відмови']);
+        equal($('diagnosticSave').disabled,false);
+        equal(json.cycles,[]);
+        equal(session,null);
+        equal(closed,Number(stage==='streams'));
+      }
+    } finally {
+      if(original) Object.defineProperty(navigator,'serial',original);else delete navigator.serial;
+    }
   });
   await test('Дозвіл оператора переживає старіння, команди чекають свіжих даних',async()=>{
     const drive=fakeDrive([[2004,0x3001],[1040,65535]]);
@@ -342,6 +369,38 @@
       equal($('setFrequency').disabled,true);
       equal(drive.writes,[]);
     } finally {await stopSession();}
+  });
+  await test('Локальне завдання зберігає фокус, текст і шкалу під час пропуску',async()=>{
+    const drive=fakeDrive([[2004,0x3001],[41020,2],[2001,65414]]);
+    armDrive(drive);
+    const field=$('frequency');
+    try {
+      field.value='250';field.focus();
+      equal($('rsReference').textContent,'Завдання RS (2001): '+numberText(-122)+' об/хв');
+      for(const reading of latest.values()) reading.mono-=30000;
+      ageReadings();
+      equal([document.activeElement.id,field.value,field.step,$('driveUnit').textContent],['frequency','250','1','об/хв']);
+      equal($('setFrequency').disabled,true);
+      equal($('rsReference').textContent,'Завдання RS (2001): —');
+      equal(drive.writes,[]);
+    } finally {await stopSession();}
+  });
+  await test('Повторне відкриття панелі примусового керування зберігає локальний вибір',async()=>{
+    const drive=fakeDrive([[2000,0x1000],[1073,1]]);
+    armDrive(drive);
+    const panel=$('forcePanel'),button=$('forceSpeed'),input=forcedInputNodes[0];
+    try {
+      panel.open=true;
+      panel.dispatchEvent(new Event('toggle'));
+      button.click();input.click();
+      panel.open=false;panel.dispatchEvent(new Event('toggle'));
+      panel.open=true;panel.dispatchEvent(new Event('toggle'));
+      equal([button.checked,input.checked],[true,true]);
+      equal(drive.writes,[]);
+    } finally {
+      panel.open=false;
+      await stopSession();
+    }
   });
   await test('Панель зберігає положення графіка й стану ПЧ під час пропуску',async()=>{
     const drive=fakeDrive([[2004,0x3001]]);
@@ -543,9 +602,25 @@
     if (!reason.includes('50') || !reason.includes('Гц')) throw Error('Немає постійної причини відмови: '+field.validationMessage);
     for(let i=1;i<=5;i++) record(Date.now()+100*i,demoWords(i/10,signals),signals);
     equal($('commandResult').textContent,reason);
+    $('arm').click();
+    equal($('commandResult').textContent,reason);
     equal(queuedCommand,null);
     $('dismissCommandResult').click();equal($('commandResult').textContent,'');
     await stopSession();
+  });
+  await test('Демо зберігає від’ємну уставку RS, коли вихідна частота дорівнює нулю',async()=>{
+    await stopSession();
+    newSession('demo');
+    try {
+      demonstration.manual=true;
+      demonstration.frequency=-12.2;
+      const signals=[catalog[139],...group0.filter(s=>[40004,40005].includes(s.address))];
+      record(Date.now(),demoWords(0,signals),signals);
+      equal(currentWord(1139),65414);
+      equal(latest.get(1139)?.value,-12.2);
+      equal(latest.get(40005)?.value,-12.2);
+      equal(latest.get(40004)?.value,0);
+    } finally {await stopSession();}
   });
   await test('Профіль · невідомий регістр і масштаби не переходять на інший ПЧ',()=>{
     newSession('real');
@@ -573,43 +648,71 @@
     input.files=transfer.files;
     await input.onchange();
   }
-  await test('Офлайн-редактор і порівняння файлів у браузері не звертаються до транспорту',async()=>{
+  function legacyV2(word=0){
+    return parseParameterMap(JSON.stringify({...v1([{address:42011,word}]),version:2,origin:'offline',
+      readStates:[],edits:[{address:42011,before:{status:'read',word:1}}]}));
+  }
+  await test('Перегляд однієї карти v1/v2 показує сирі слова і стани без інструментів редагування',async()=>{
     await stopSession();
-    const original=v1([{address:41254,word:65535},{address:42011,word:0}]);
-    const before=JSON.stringify(original),calls=[];
+    const preview=$('parameterMapPreview');
+    preview.open=true;
+    try {
+      await openTestMap('parameterMapFile',v1([{address:41254,word:65535}]),'Резервна.json');
+      equal(preview.hidden,false);
+      equal($('parameterMapPreviewRows').rows[0].cells[2].textContent,'65535');
+      const map=legacyV2();
+      map.readStates=[{address:42012,status:'unavailable'}];
+      await openTestMap('parameterMapFile',map,'Збережена v2.json');
+      const rows=$('parameterMapPreviewRows').rows;
+      equal([rows.length,rows[0].cells[2].textContent,rows[0].cells[5].textContent], [2,'0','1']);
+      equal(rows[1].cells[4].textContent,'Недоступний (02)');
+      equal(preview.querySelector('input,select,button'),null);
+      equal($('saveParameterMap').disabled,false);
+    } finally { preview.open=false; }
+  });
+  await test('BUG-007/008 · назви карт, відмінності сирих слів, CSV та обмін A/B без звернення до ПЧ',async()=>{
+    await stopSession();
+    const original={...v1([{address:41254,word:65535},{address:42011,word:0}]),variant:null};
+    const saved=legacyV2(65414);
+    saved.variant=null;
+    saved.parameters.push({address:41254,word:65535});
+    const calls=[];
+    const create=URL.createObjectURL,click=HTMLAnchorElement.prototype.click;
+    let blob,download;
     source={read:()=>calls.push('FC03'),writeVerified:()=>calls.push('FC06')};
     try{
-      $('offlineNew').click();
-      equal($('offlineRows').rows.length,0);
-      await openTestMap('offlineFile',original,'Карта A.json');
-      $('offlineParam').value='42011';$('offlineParam').onchange();
-      $('offlineValue').value='-12,2';$('offlineApply').click();
-      $('offlineChanged').checked=true;$('offlineChanged').onchange();
-      equal($('offlineRows').rows.length,1);
-      equal($('offlineRows').textContent.includes('Змінено офлайн'),true);
-      const saveJson=downloadParameterMap;
-      let saved;
-      try{downloadParameterMap=(format,map)=>{equal(format,'json');saved=map;};$('offlineJson').click();}
-      finally{downloadParameterMap=saveJson;}
-      equal(saved.parameters.find(e=>e.address===42011).word,65414);
-      equal(saved.parameters.find(e=>e.address===41254).word,65535);
-      equal(JSON.stringify(original),before);
-      await openTestMap('offlineFile',saved,'Робоча копія.json');
-      $('offlineReset').click();equal($('offlineRows').textContent.includes('Змінено офлайн'),false);
       await openTestMap('compareFileA',original,'Карта A.json');
-      await openTestMap('compareFileB',saved,'Робоча копія.json');
-      $('compareStatus').value='different';$('compareStatus').onchange();
+      await openTestMap('compareFileB',saved,'Карта B.json');
+      equal($('compareFileA').hidden,true);
+      equal($('compareFileB').hidden,true);
+      equal($('compareSourceA').textContent.includes('Карта A.json'),true);
+      equal($('compareSourceB').textContent.includes('Карта B.json'),true);
+      equal($('compareSummary').textContent.includes('Сирі слова — збіги 1 · відмінності 1'),true);
+      equal($('compareSummary').textContent.includes('Семантика — збіги 0 · відмінності 0 · без висновку 2'),true);
+      equal($('compareCompatibility').textContent.includes('Невизначені дані профілю'),true);
+      equal($('compareRows').querySelectorAll('.map-word-difference').length,1);
+      $('compareStatus').value='raw-different';$('compareStatus').onchange();
       equal($('compareRows').rows.length,1);
       const cells=$('compareRows').rows[0].cells;
       equal(cells[2].textContent,'Гц');equal(cells[3].textContent.includes('WORD 0'),true);
+      URL.createObjectURL=data=>{blob=data;return 'blob:test';};
+      HTMLAnchorElement.prototype.click=function(){download=this.download;};
+      $('compareCsv').click();
+      const csv=await blob.text();
+      equal(download,'MFC710-comparison.csv');
+      equal(csv.includes('"0";"65414"'),true);
+      equal(csv.includes('"41254"'),false);
+      equal(csv.includes('"Слова різні";"Невизначені дані профілю"'),true);
+      await openTestMap('compareFileB',{},'Пошкоджена.json');
+      equal($('compareSourceB').textContent.includes('Карта B.json'),true);
+      equal($('compareSourceB').textContent.includes('не відкрито'),true);
       $('compareSwap').click();equal($('compareRows').rows[0].cells[3].textContent.includes('WORD 65414'),true);
+      equal($('compareSourceA').textContent.includes('Карта B.json'),true);
       equal($('compareCsv').disabled,false);equal(calls,[]);equal(queuedCommand,null);equal($('arm').checked,false);
-    }finally{source=null;}
+    }finally{source=null;URL.createObjectURL=create;HTMLAnchorElement.prototype.click=click;}
   });
   await test('JSON v2, CSV і Word зберігають стани, сирий нуль і початкове слово',async()=>{
-    const copy=offlineCopy(v1([{address:42011,word:1}]));
-    changeOffline(copy,parameterCatalog.get(42011),'0');
-    const map=exportOffline(copy);
+    const map=legacyV2();
     map.readStates=[{address:42012,status:'error'},{address:42013,status:'unavailable'},{address:42014,status:'unread'}];
     const csv=parameterMapCsv(map),xml=await parameterMapDocx(map).text();
     for(const term of ['Помилка читання','Недоступний (02)','Не читався','Змінено офлайн','Офлайн-карта']){
@@ -633,8 +736,7 @@
     const drive=fakeDrive([[42011,0]]),current=armDrive(drive);
     $('restoreMode').value='full';
     try{
-      const copy=offlineCopy(v1([{address:42011,word:20}]));
-      const cmp=await compareDrive(current,drive,exportOffline(copy));
+      const cmp=await compareDrive(current,drive,legacyV2(20));
       equal(cmp.full,true);equal(cmp.reasons.length>0,true);
       reviewParameterMapRestore();equal($('parameterBatchDialog').open,false);equal(drive.writes,[]);
     }finally{$('restoreMode').value='selective';}

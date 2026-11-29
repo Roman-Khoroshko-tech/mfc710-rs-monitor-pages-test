@@ -28,6 +28,16 @@ function open(t,onWrite) {
   return {transport,sent};
 }
 
+test('Відмова створення потоку запису звільняє потік читання',()=>{
+  const readable=new ReadableStream();
+  const writable=new WritableStream();
+  const held=writable.getWriter();
+  try {
+    assert.throws(()=>new SerialRtu({readable,writable},12,9600,()=>{}));
+    assert.equal(readable.locked,false);
+  } finally { held.releaseLock(); }
+});
+
 test('CRC-16/Modbus, еталонні FC03 та FC06, порядок байтів',()=>{
   assert.equal(crc16(Buffer.from('123456789')),0x4b37);
   assert.deepEqual([...fc03(1,0,10)],[1,3,0,0,0,10,0xc5,0xcd]);

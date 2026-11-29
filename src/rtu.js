@@ -95,7 +95,12 @@ class SerialRtu {
     this.backgroundTimers = new Map();
     this.active = true;
     this.reader = port.readable.getReader();
-    this.writer = port.writable.getWriter();
+    try {
+      this.writer = port.writable.getWriter();
+    } catch (error) {
+      this.reader.releaseLock();
+      throw error;
+    }
     this.readTask = this.receive();
   }
   backgroundTimerWorker() {

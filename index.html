@@ -51,6 +51,7 @@ canvas.trend-navigable:active{cursor:grabbing}
 #trendFileError:not(:empty){color:var(--red)}
 
 #stopContext,#unblockContext,#commandContext{min-block-size:3em}
+#rsReference{display:block}
 .io-list .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.25em,1fr))}
 #analogInputs,#analogOutputs{grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr))}
 .signal-reading{text-align:right}
@@ -66,8 +67,8 @@ canvas.trend-navigable:active{cursor:grabbing}
 .map-scroll { overflow: auto; max-height: 26rem; margin: .6rem 0; }
 .map-scroll table { width: 100%; border-collapse: collapse; }
 .map-scroll th, .map-scroll td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--line); }
-#offlineParam { max-width: min(34rem,87vw); }
-#offlineTools input[type="file"] { width: 21rem; max-width: 100%; }
+#compareSourceA,#compareSourceB { overflow-wrap: anywhere; }
+.map-word-difference { background: var(--red-soft); }
 #restoreSelection label { display: block; }
 </style>
 </head>
@@ -169,7 +170,7 @@ canvas.trend-navigable:active{cursor:grabbing}
         <button id="stopDrive" class="danger" type="button" disabled><span aria-hidden="true">■</span> Стоп</button>
       </div>
       <p id="stopContext" class="hint"></p>
-      <div id="commandContext" class="muted command-note"></div>
+      <div class="muted command-note"><output id="rsReference"></output><div id="commandContext"></div></div>
       <button type="button" hidden id="dismissCommandResult">Закрити повідомлення</button>
       <p id="commandResult" class="feedback" role="status"></p>
       <section aria-labelledby="stateTitle">
@@ -224,7 +225,7 @@ canvas.trend-navigable:active{cursor:grabbing}
       <button type="submit">Знайти параметр</button>
       <small id="parameterLookupHint">Номери від 0.1 до 6.255. Можна запитати параметр поза списком.</small>
     </form>
-    <p class="hint">Редагування доступне після зупинки ПЧ, зняття команди пуску й увімкнення «Дозволити команди з браузера». Параметри без підтвердженого формату запису доступні для читання.</p>
+    <p class="hint">Запис потребує зупинки ПЧ, зняття команди пуску й увімкнення «Дозволити команди з браузера». Параметри без підтвердженого формату запису доступні для читання.</p>
     <p id="parameterStatus" class="feedback" role="status"></p>
     <details id="parameterOutcomePanel" hidden><summary>Результат останнього плану запису</summary><ol id="parameterOutcome"></ol></details>
     <p id="parameterScanStatus" class="feedback" role="status"></p>
@@ -257,6 +258,10 @@ canvas.trend-navigable:active{cursor:grabbing}
         </label>
       </div>
       <p id="parameterMapInfo" class="hint"></p>
+      <details id="parameterMapPreview" hidden>
+        <summary>Переглянути карту</summary>
+        <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Слово</th><th>Значення</th><th>Стан</th><th>Початкове слово</th></tr></thead><tbody id="parameterMapPreviewRows"></tbody></table></div>
+      </details>
       <p id="parameterCompatibility" class="hint"></p>
       <details id="parameterMapDifferences" hidden><summary>Відмінності параметрів</summary><ul id="parameterMapDiffList"></ul></details>
       <div id="restoreSelection" class="parameter-tools"></div>
@@ -264,35 +269,28 @@ canvas.trend-navigable:active{cursor:grabbing}
     </details>
     <div id="parameterGroups" class="parameter-groups"></div>
   </details>
-  <details id="offlineTools" class="panel drive-parameters">
-    <summary>Офлайн-карти MFC710</summary>
-    <details class="parameter-group" id="offlineEditor"><summary>Редактор робочої копії</summary>
-      <div class="row parameter-tools"><button id="offlineNew" type="button">Нова порожня карта</button>
-        <label>Відкрити вихідну карту JSON <input id="offlineFile" type="file" accept=".json"></label></div>
-      <p id="offlineSource" class="hint"></p>
-      <div class="row"><label>Виконання за шильдиком <select id="offlineVariant"><option value="">Невідоме</option><option>400</option><option>500</option><option>690</option></select> В</label>
-        <label>ПЗ, сире слово 0.51 <input id="offlineFirmware" type="number" min="0" max="65535" step="1" placeholder="Невідоме"></label></div>
-      <div class="row parameter-tools"><label>Група <select id="offlineGroup"></select></label>
-        <label>Номер або назва <input id="offlineQuery" type="search"></label>
-        <label>Параметр <select id="offlineParam"></select></label></div>
-      <div class="row"><label>Нове значення <input id="offlineValue" type="text" inputmode="decimal"><select id="offlineChoice" hidden></select></label>
-        <button id="offlineApply" type="button">Додати або змінити</button></div>
-      <p id="offlineRules" class="hint"></p><p id="offlineFeedback" class="feedback" role="status"></p>
-      <div class="row"><label><input id="offlineChanged" type="checkbox"> Лише зміни</label>
-        <button type="button" id="offlineReset">Скасувати всі зміни значень</button></div>
-      <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Початкове</th><th>Робоче</th><th>Стан</th><th>Дія</th></tr></thead><tbody id="offlineRows"></tbody></table></div>
-      <div class="row parameter-tools"><button id="offlineJson" type="button">Зберегти копію JSON</button><button id="offlineCsv" type="button">Експорт CSV</button><button id="offlineDocx" type="button">Звіт Word</button></div>
-    </details>
-    <details class="parameter-group"><summary>Порівняння двох файлів</summary>
-      <div class="row"><label>Карта A <input id="compareFileA" type="file" accept=".json"></label>
-        <label>Карта B <input id="compareFileB" type="file" accept=".json"></label><button type="button" id="compareSwap">Поміняти A та B</button></div>
-      <p id="compareSources" class="hint"></p>
-      <div class="row"><label>Група <select id="compareGroup"></select></label><label>Номер або назва <input id="compareQuery" type="search"></label>
-        <label>Результат <select id="compareStatus"><option value="">Усі результати</option><option value="changes">Усе крім підтверджених збігів</option></select></label>
-        <button id="compareCsv" type="button">Експорт вибірки CSV</button></div>
-      <p id="compareSummary" role="status"></p>
-      <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Одиниця</th><th>A</th><th>B</th><th>Збіг слів</th><th>Результат</th></tr></thead><tbody id="compareRows"></tbody></table></div>
-    </details>
+  <details id="mapComparison" class="panel drive-parameters">
+    <summary>Порівняння двох карт MFC710</summary>
+    <div class="row">
+      <button type="button" id="chooseCompareA" aria-describedby="compareSourceA">Відкрити карту A</button>
+      <input id="compareFileA" type="file" accept=".json,application/json" hidden>
+      <span id="compareSourceA" class="hint" role="status"></span>
+    </div>
+    <div class="row">
+      <button type="button" id="chooseCompareB" aria-describedby="compareSourceB">Відкрити карту B</button>
+      <input id="compareFileB" type="file" accept=".json,application/json" hidden>
+      <span id="compareSourceB" class="hint" role="status"></span>
+    </div>
+    <div class="row">
+      <button type="button" id="compareSwap" disabled>Поміняти A та B</button>
+      <label>Група <select id="compareGroup"></select></label>
+      <label>Номер або назва <input id="compareQuery" type="search"></label>
+      <label>Результат <select id="compareStatus"><option value="">Усі результати</option></select></label>
+      <button id="compareCsv" type="button" disabled>Експорт вибірки CSV</button>
+    </div>
+    <p id="compareSummary" role="status"></p>
+    <p id="compareCompatibility" class="hint"></p>
+    <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Одиниця</th><th>A</th><th>B</th><th>Сирі слова</th><th>Семантичне порівняння</th></tr></thead><tbody id="compareRows"></tbody></table></div>
   </details>
   <details id="forcePanel" class="panel commands" style="margin-top:14px">
     <summary>Примусове керування RS</summary>
@@ -338,7 +336,7 @@ canvas.trend-navigable:active{cursor:grabbing}
   <p>Кнопка «Завантажити CSV» зберігає виміри з трендів. «Відкрити CSV / діагностику» показує збережений графік. У діагностичному JSON доступні час отримання кожного блока та причини пропусків. Після натискання «Пауза» та під час перегляду CSV колесо миші змінює масштаб часу. Перетягування графіка або повзунок переміщує вікно за часом. Поле «Вікно» задає тривалість видимого відрізка. Під час паузи виміри продовжують записуватися.</p>
   <h3>Джерела</h3>
   <p><a href="https://twerd.pl/wp-content/uploads/2025/02/dtr-mfc710-op11-en.pdf" target="_blank" rel="noopener">Інструкція TWERD MFC710 з панеллю OP‑11, редакція 8.1 (PDF, англійською)</a>. Розділ 13 – зв’язок RS, додаток A – точки PCH, додаток B – функції ПЛК, додаток C – параметри ПЧ.</p>
-  <p>Версія програми 0.1.0-beta.7</p>
+  <p>Версія програми 0.1.0-beta.8</p>
   <form method="dialog"><button>Закрити</button></form>
 </dialog>
 <dialog id="trendFileDialog" aria-labelledby="trendFileTitle">
@@ -527,6 +525,11 @@ async function collectPoll(log,cycle,transport,makePlan,signals,active,priorityP
     const linked=event?.tx>before ? event : null;
     Object.assign(block,{start:linked?.start ?? block.start,end:linked?.end ?? log.now(),tx:linked?.tx,
       result:error?.code || (error?'io':'ok'),exceptionCode:error?.exceptionCode});
+    if (phase==='probe' && !log.initialProbe) {
+      log.initialProbe={first,count,unit:log.serial.unit,result:block.result,tx:block.tx,
+        exceptionCode:block.exceptionCode,errorName:error?.name,errorMessage:error?.message};
+      log.event('connection-stage',{stage:'probe',fn:3,...log.initialProbe});
+    }
     if (!active()) {block.result='disconnect';return;}
     if (error) {
       if (error.code==='io' || error.code==='closed') ioError=error;
@@ -727,7 +730,12 @@ class SerialRtu {
     this.backgroundTimers = new Map();
     this.active = true;
     this.reader = port.readable.getReader();
-    this.writer = port.writable.getWriter();
+    try {
+      this.writer = port.writable.getWriter();
+    } catch (error) {
+      this.reader.releaseLock();
+      throw error;
+    }
     this.readTask = this.receive();
   }
   backgroundTimerWorker() {
@@ -1451,7 +1459,7 @@ const pchFormats = new Map([
   ...[134,135,136,138,140,142,143,147,148,149,151,152,153,156,159,163,176,182,183,184,187]
     .map(n=>[n,{unit:'%',divisor:10}]),
   ...[137,150,154,155,157,186].map(n=>[n,{unit:'%',divisor:10,signed:true}]),
-  ...[133,164,165,166].map(n=>[n,{unit:'Гц',divisor:10,signed:true}]),
+  ...[133,139,164,165,166].map(n=>[n,{unit:'Гц',divisor:10,signed:true}]),
   ...[167].map(n=>[n,{unit:'Гц',divisor:10}]),
   [190,{unit:'хв',divisor:1}],[195,{unit:'хв',divisor:1}]
 ]);
@@ -2221,7 +2229,7 @@ function parseParameterMap(json) {
 }
 
 // У v1 лічильники стосуються всієї карти. Відновити адреси пропусків із них неможливо.
-const mapRules=typeof module==='undefined'?{encodeParameter,plcPortContext,restoreInput}:{...require('./parameters.js')};
+const mapRules=typeof module==='undefined'?{plcPortContext,restoreInput}:require('./parameters.js');
 const mapReadStatuses=['unavailable','unread','error'];
 const stateLabels={read:'Зчитано',prepared:'Підготовлено офлайн',edited:'Змінено офлайн',removed:'Вилучено',absent:'Відсутній запис',
   unavailable:'Недоступний (02)',unread:'Не читався',error:'Помилка читання'};
@@ -2255,10 +2263,6 @@ function validateMapDetails(map,result,seen){
     result.unread=result.readStates.length-result.unavailable;
   }
 }
-function emptyOfflineMap(){
-  return {format:parameterMapKind,version:2,model:'MFC710',firmware:null,variant:null,slave:null,
-    createdAt:null,complete:false,origin:'offline',parameters:[],readStates:[],edits:[],unavailable:0,unread:0};
-}
 function mapStates(map){
   const states=new Map((map.readStates || []).map(({address,status})=>[address,{status}]));
   const edits=new Map((map.edits || []).map(e=>[e.address,e.before]));
@@ -2269,63 +2273,39 @@ function mapStates(map){
   for(const [address] of edits) if(!states.has(address)) states.set(address,{status:'removed'});
   return states;
 }
-function offlineCopy(map=emptyOfflineMap()){
-  const states=mapStates(map);
-  const original=new Map(states);
-  for(const {address,before} of map.edits || []){
-    if(before.status==='absent') original.delete(address);
-    else original.set(address,{...before});
-  }
-  return {source:map,original,states};
-}
-function changeOffline(copy,spec,input){
-  const word=mapRules.encodeParameter(spec,input,id=>copy.states.get(id)?.word);
-  if(word===undefined || !mapAddressAllowed(spec.address)) throw Error('Значення, крок або роль входу не підтримуються.');
-  const before=copy.original.get(spec.address);
-  copy.states.set(spec.address,before?.word===word?before:{status:before?.word===undefined?'prepared':'edited',word});
-}
-function undoOffline(copy,address){
-  if(copy.original.has(address)) copy.states.set(address,copy.original.get(address));
-  else copy.states.delete(address);
-}
-function removeOffline(copy,address){
-  if(copy.original.has(address)) copy.states.set(address,{status:'removed'});
-  else copy.states.delete(address);
-}
-function exportOffline(copy){
-  const map={...copy.source,version:2,origin:'offline',complete:false,legacyCounts:copy.source.version===1 || copy.source.legacyCounts===true,
-    createdAt:copy.source.createdAt || new Date().toISOString(),parameters:[],readStates:[],edits:[]};
-  for(const [address,state] of [...copy.states].sort(([a],[b])=>a-b)){
-    if(state.word!==undefined) map.parameters.push({address,word:state.word});
-    else if(mapReadStatuses.includes(state.status)) map.readStates.push({address,status:state.status});
-    if(['prepared','edited','removed'].includes(state.status)) map.edits.push({address,before:copy.original.get(address) || {status:'absent'}});
-  }
-  return parseParameterMap(JSON.stringify(map));
-}
 function compatibilityProfile(map){
   return {model:map.model,firmware:map.firmware ?? null,variant:map.variant ?? null,options:map.options ?? null,
     get identified(){return registerWord(this.firmware) && [400,500,690].includes(this.variant);}};
 }
-function sameMapProfile(a,b){
-  return compatibilityProfile(a).identified && compatibilityProfile(b).identified && a.firmware===b.firmware && a.variant===b.variant &&
-    JSON.stringify(a.options ?? null)===JSON.stringify(b.options ?? null);
+function compareMapProfiles(a,b){
+  if ((a.firmware!=null && b.firmware!=null && a.firmware!==b.firmware) ||
+      (a.variant!=null && b.variant!=null && a.variant!==b.variant) ||
+      (a.options!=null && b.options!=null && JSON.stringify(a.options)!==JSON.stringify(b.options))) return 'different';
+  if (!compatibilityProfile(a).identified || !compatibilityProfile(b).identified ||
+      (a.options==null)!==(b.options==null)) return 'unknown';
+  return 'matching';
 }
-const comparisonLabels={equal:'Однакові',different:'Різні',missingA:'Відсутній у A',missingB:'Відсутній у B',
-  unread:'Не читався',error:'Помилка читання',unavailable:'Недоступний',format:'Формати різні або непідтверджені',uncertain:'Сумісність невизначена'};
+const comparisonLabels={equal:'Підтверджений збіг',different:'Підтверджена відмінність',missingA:'Відсутній у A',missingB:'Відсутній у B',
+  missingBoth:'Відсутній в обох',unread:'Не читався',error:'Помилка читання',unavailable:'Недоступний',
+  format:'Формат або контекст не підтверджено',uncertain:'Зіставність профілів не підтверджено'};
+const rawComparisonLabels={equal:'Слова збігаються',different:'Слова різні',missing:'Бракує слова'};
+const mapProfileLabels={matching:'Дані профілів збігаються',different:'Дані профілів різні',unknown:'Невизначені дані профілю'};
 function compareMaps(a,b,specs,describe){
   const left=mapStates(a),right=mapStates(b);
+  const profileStatus=compareMapProfiles(a,b);
   return [...new Set([...left.keys(),...right.keys()])].sort((x,y)=>x-y).map(address=>{
     const spec=specs.get(address),x=left.get(address),y=right.get(address);
     const rawEqual=x?.word!==undefined && y?.word!==undefined ? x.word===y.word : null;
+    const rawStatus=rawEqual===null?'missing':rawEqual?'equal':'different';
     const form=spec?.displayFormat || spec?.format;
     const valueA=x?.word===undefined?'':describe?.(spec,x.word,id=>left.get(id)?.word,a.firmware);
     const valueB=y?.word===undefined?'':describe?.(spec,y.word,id=>right.get(id)?.word,b.firmware);
     const unit=form?.unit || '';
     let status;
-    if(!x || x.status==='removed') status=!y || y.status==='removed'?'uncertain':'missingA';
+    if(!x || x.status==='removed') status=!y || y.status==='removed'?'missingBoth':'missingA';
     else if(!y || y.status==='removed') status='missingB';
     else if(x.word===undefined || y.word===undefined) status=['error','unavailable','unread'].find(s=>x.status===s || y.status===s) || 'uncertain';
-    else if(!sameMapProfile(a,b)) status='uncertain';
+    else if(profileStatus!=='matching') status='uncertain';
     else {
       const port=mapRules.plcPortContext(spec,id=>left.get(id)?.word);
       const compatible=port?!port.reason && port.fn===right.get(port.base)?.word:spec?.confirmation==='confirmed';
@@ -2333,18 +2313,32 @@ function compareMaps(a,b,specs,describe){
         mapRules.restoreInput(spec,y.word,id=>right.get(id)?.word)!==undefined;
       status=valid?(rawEqual?'equal':'different'):'format';
     }
-    return {address,id:spec?.id || Math.floor((address-40000)/1000)+'.'+address%1000,name:spec?.name || '',a:x,b:y,rawEqual,status,unit,valueA,valueB};
+    return {address,id:spec?.id || Math.floor((address-40000)/1000)+'.'+address%1000,name:spec?.name || '',a:x,b:y,rawEqual,rawStatus,status,profileStatus,unit,valueA,valueB};
   });
+}
+function comparisonCounts(rows){
+  const counts={rawEqual:0,rawDifferent:0,rawMissing:0,semanticEqual:0,semanticDifferent:0,semanticUnknown:0};
+  for(const row of rows){
+    if(row.rawEqual===null) counts.rawMissing++;
+    else if(row.rawEqual) counts.rawEqual++;
+    else counts.rawDifferent++;
+    if(row.status==='equal') counts.semanticEqual++;
+    else if(row.status==='different') counts.semanticDifferent++;
+    else counts.semanticUnknown++;
+  }
+  return counts;
 }
 function csvRows(rows){
   return rows.map(row=>row.map(v=>'"'+String(v ?? '').replaceAll('"','""')+'"').join(';')).join('\r\n')+'\r\n';
 }
 function comparisonCsv(rows){
-  return csvRows([['Параметр','Регістр','Назва','Слово A','Слово B','Стан A','Стан B','Збіг слів','Порівняння','Одиниця','Значення A','Значення B'],
+  return csvRows([['Параметр','Регістр','Назва','Слово A','Слово B','Стан A','Стан B','Збіг слів','Порівняння','Одиниця','Значення A','Значення B',
+    'Сирі слова','Дані профілів'],
     ...rows.map(r=>[r.id,r.address,r.name,r.a?.word,r.b?.word,stateLabels[r.a?.status || 'absent'],stateLabels[r.b?.status || 'absent'],
-      r.rawEqual===null?'':r.rawEqual?'Так':'Ні',comparisonLabels[r.status],r.unit,r.valueA,r.valueB])]);
+      r.rawEqual===null?'':r.rawEqual?'Так':'Ні',comparisonLabels[r.status],r.unit,r.valueA,r.valueB,
+      rawComparisonLabels[r.rawStatus],mapProfileLabels[r.profileStatus]])]);
 }
-if(typeof module!=='undefined') module.exports={parseParameterMap,emptyOfflineMap,offlineCopy,changeOffline,undoOffline,removeOffline,exportOffline,mapStates,compareMaps,comparisonCsv,compatibilityProfile};
+if(typeof module!=='undefined') module.exports={parseParameterMap,mapStates,compareMaps,comparisonCounts,comparisonCsv,compatibilityProfile};
 'use strict';
 const palette = ['#58dfc9','#ffbf74','#7daeff','#f69ddd','#c1df7c','#ff9990','#a9a0ff','#81d3ef','#f7dd7b','#9be0a9','#e1a5ff'];
 const lightPalette = ['#007d71','#974b04','#235bb1','#a2266c','#526a02','#aa362e','#5540b5','#096887','#785703','#20783e','#88408e'];
@@ -2445,7 +2439,7 @@ let source = null;
 let sessionMode = null;
 let lastGood = null;
 let diagnostics = null;
-const diagnosticsVersion='0.1.0-beta.7';
+const diagnosticsVersion='0.1.0-beta.8';
 let displayProfile;
 function readingIsFresh(address,reading) {
   const planned=reading?.period ?? session?.period ?? 500;
@@ -2499,9 +2493,10 @@ function decode(signal,raw) {
   return raw;
 }
 function status(message,tone='',detail='') {
-  $('status').textContent = message;
-  $('status').dataset.tone = tone;
-  $('detail').textContent = detail;
+  const label=$('status'),description=$('detail');
+  if (label.textContent!==message) label.textContent=message;
+  if (label.dataset.tone!==tone) label.dataset.tone=tone;
+  if (description.textContent!==detail) description.textContent=detail;
 }
 function updateControls() {
   $('connect').disabled = connecting || closing || Boolean(session);
@@ -2519,7 +2514,6 @@ function updateControls() {
   const rsStart = Boolean(mode & 0x1000);
   const rsFrequency = Boolean(mode & 0x2000);
   const scale = speedScale(currentWord(41020));
-  const unit = scale===1 ? 'об/хв' : 'Гц';
   const control = currentWord(2000);
   const diForce = currentWord(2003);
   const idle = currentWord(1061)===0 && !(control&0x8000);
@@ -2534,13 +2528,18 @@ function updateControls() {
     control&blockMask ? 'Стоп знімає команду пуску. Для зняття RS-блокування відкрий «Додаткове керування».' : '';
   $('resetFault').disabled = !armed || !currentWord(1063) || currentWord(1061)!==0 || currentWord(2000)===undefined || Boolean(currentWord(2000)&0x8000);
   const limit = currentWord(1189);
-  const max = scale===1 ? 5000 : limit>0 ? Math.min(500,limit/10) : 500;
-  $('driveUnit').textContent = unit;
+  if (session && (scale===1 || (scale===10 && limit>0))) session.frequencyLimits={scale,limit};
+  const displayedScale=session?.frequencyLimits?.scale;
+  const displayedLimit=session?.frequencyLimits?.limit;
+  const max = displayedScale===1 ? 5000 : displayedLimit>0 ? Math.min(500,displayedLimit/10) : 500;
+  const unit=displayedScale===1 ? 'об/хв' : displayedScale===10 ? 'Гц' : '—';
+  if ($('driveUnit').textContent!==unit) $('driveUnit').textContent=unit;
   if ($('frequency').max!==String(max)) $('frequency').max = max;
-  const frequencyStep=scale===1 ? '1' : '0.1';
+  const frequencyStep=displayedScale===1 ? '1' : '0.1';
   if ($('frequency').step!==frequencyStep) $('frequency').step=frequencyStep;
-  $('frequency').disabled = $('direction').disabled = $('setFrequency').disabled = !armed || !rsFrequency || Boolean(mode&0xc000) || !scale || (scale===10 && !(limit>0));
-  $('pid').disabled = $('setPid').disabled = !armed || !(currentWord(2005)&0x10);
+  $('frequency').disabled = $('direction').disabled = $('pid').disabled = !session;
+  $('setFrequency').disabled = !armed || !rsFrequency || Boolean(mode&0xc000) || !scale || (scale===10 && !(limit>0));
+  $('setPid').disabled = !armed || !(currentWord(2005)&0x10);
   const targetChannel = {1:'B',2:'A'}[mode&3];
   $('switchChannel').textContent = targetChannel ? 'Перемкнути на '+targetChannel : 'Перемкнути A/B';
   $('switchChannel').disabled = !armed || !idle || !targetChannel || !abReady(currentWord(42001),currentWord(42004),currentWord(42005));
@@ -2559,17 +2558,30 @@ function updateControls() {
   $('clearBlock').disabled = !session || Boolean(unblockReason);
   unblockContext.textContent = unblockReason;
   const canForce = armed && idle && control!==undefined;
-  for (const id of ['forceStart','forceSpeed','forcePid','applyForce']) $(id).disabled = !canForce;
+  if (session && $('forcePanel').open) {
+    if (!session.forceSelectionReady && control!==undefined) {
+      showForceSelection(control);
+      session.forceSelectionReady=true;
+    }
+    if (!session.inputSelectionReady && diForce!==undefined) {
+      forcedInputNodes.forEach((node,index)=>{node.checked=Boolean(diForce&(1<<index));});
+      session.inputSelectionReady=true;
+    }
+  }
+  for (const id of ['forceStart','forceSpeed','forcePid']) $(id).disabled = !session?.forceSelectionReady || commandBusy;
+  $('applyForce').disabled = !canForce || !session.forceSelectionReady;
   const canTestInputs = canForce && Boolean(control&blockMask) && Boolean(currentWord(1073)) && diForce!==undefined;
-  forcedInputNodes.forEach(node=>{ node.disabled = !canTestInputs; });
-  $('applyInputs').disabled = !canTestInputs;
+  forcedInputNodes.forEach(node=>{ node.disabled = !session?.inputSelectionReady || commandBusy; });
+  $('applyInputs').disabled = !canTestInputs || !session.inputSelectionReady;
   $('restoreInputs').disabled = !canTestInputs || !(diForce&0x8000);
   $('demoFault').hidden = session?.mode!=='demo';
   $('demoFault').disabled = commandBusy;
   const reference = currentWord(2001);
   $('commandContext').textContent = !session ? 'Підключи ПЧ або запусти демо.' : !healthy ? (rsPermission===0 ? 'Керування RS заборонено ПЧ (PCH.040 = 0).' :
       $('arm').checked ? 'Команди призупинено до отримання свіжих даних ПЧ.' : 'Очікування свіжих даних і дозволу RS (PCH.040).') :
-    'Задано через RS: '+(reference===undefined || !scale ? '—' : numberText(signed(reference)/scale)+' '+unit);
+    '';
+  $('rsReference').textContent='Завдання RS (2001): '+(reference===undefined || !scale ? '—' :
+    numberText(signed(reference)/scale)+' '+(scale===1 ? 'об/хв' : 'Гц'));
   $('pidContext').textContent = 'Задатчик ПІД RS: '+(currentWord(2002)===undefined ? '—' : numberText(currentWord(2002)/10)+' %');
   updateParameterControls();
 }
@@ -2858,7 +2870,7 @@ function applyScales() {
   $('scaleDialog').close();
 }
 function clearHistory() {
-  if (diagnostics && history.length) {
+  if (diagnostics?.monitoring && history.length) {
     diagnostics.cleared+=history.length;
     diagnostics.event('history-cleared',{count:history.length});
   }
@@ -2878,14 +2890,20 @@ function setPause(on) {
   $('pause').setAttribute('aria-pressed',String(on));
   requestPlots();
 }
-function newSession(mode) {
+function createSerialDiagnostics() {
   const baudRate=Number($('baud').value);
-  diagnostics=mode==='real' ? new SessionDiagnostics(crypto.randomUUID(),{unit:Number($('address').value),
-    baudRate,dataBits:8,stopBits:2,parity:'none',flowControl:'none',minSilenceMs:rtuSilence(baudRate)}) : null;
+  const id=crypto.randomUUID?.() ?? Date.now()+'-'+performance.now().toFixed(3);
+  const log=new SessionDiagnostics(id,{unit:$('address').valueAsNumber,
+    baudRate,dataBits:8,stopBits:2,parity:'none',flowControl:'none',minSilenceMs:rtuSilence(baudRate)});
+  log.profileSequence=0;
+  log.cleared=0;
+  log.detail=$('diagnosticFrames').checked;
+  return log;
+}
+function newSession(mode,log=mode==='real' ? createSerialDiagnostics() : null) {
+  diagnostics=log;
   if (diagnostics) {
-    diagnostics.profileSequence=0;
-    diagnostics.cleared=0;
-    diagnostics.detail=$('diagnosticFrames').checked;
+    diagnostics.monitoring=true;
     diagnostics.event('session-open');
     diagnostics.visibilityChanged(document.visibilityState);
     if (source instanceof SerialRtu) source.diagnostics=diagnostics;
@@ -3049,34 +3067,66 @@ function trackPoll(configuration,ended) {
 function serialAvailable() {
   return window.isSecureContext && typeof navigator.serial?.requestPort==='function';
 }
+const serialStages={
+  availability:'Доступ до Web Serial',requestPort:'Вибір COM-порту',open:'Відкриття COM-порту (port.open())',
+  streams:'Створення потоків читання й запису'
+};
 async function connect() {
-  if (!serialAvailable()) {
-    status('Доступ до COM-порту недоступний','bad','Відкрий файл у настільному Chrome або Edge чи відкрий сторінку через HTTPS. Перевір дозволи браузера. Демо доступне.');
-    return;
-  }
-  if (!$('address').reportValidity()) return;
-  const unit = $('address').valueAsNumber;
-  const baudRate = Number($('baud').value);
+  if (connecting || closing || session || !$('address').reportValidity()) return;
+  const log=diagnostics=createSerialDiagnostics();
+  const {unit,minSilenceMs,...options}=log.serial;
+  log.portState='not-opened';
+  log.event('connection-attempt',{secureContext:window.isSecureContext});
   connecting = true;
   updateControls();
   let port;
-  let opened = false;
+  let stage='availability';
+  const begin=next=>{
+    stage=next;
+    log.event('connection-stage',{stage,result:'pending'});
+    status(serialStages[stage]+'…');
+    updateDiagnostics();
+  };
+  const complete=(fields={})=>log.event('connection-stage',{stage,result:'ok',...fields});
   try {
+    begin('availability');
+    if (!serialAvailable()) throw new DOMException('Відкрий файл у настільному Chrome або Edge чи відкрий сторінку через HTTPS. Перевір дозволи браузера.','NotSupportedError');
+    complete();
+    begin('requestPort');
     port = await navigator.serial.requestPort();
-    await port.open({baudRate,dataBits:8,stopBits:2,parity:'none',flowControl:'none'});
-    opened = true;
-    source = new SerialRtu(port,unit,baudRate,message => stopSession(message),address=>Boolean(parameterCatalog.get(address)?.format));
-    const current = newSession('real');
-    status('COM-порт відкрито','','Пробне читання регістра 2006…');
-    run(current);
+    const info=port.getInfo?.();
+    complete({usbVendorId:info?.usbVendorId,usbProductId:info?.usbProductId});
+    begin('open');
+    await port.open(options);
+    log.portState='open';
+    complete();
+    begin('streams');
+    source = new SerialRtu(port,unit,options.baudRate,message => stopSession(message),address=>Boolean(parameterCatalog.get(address)?.format));
+    complete();
   } catch (error) {
-    if (opened) await port.close().catch(()=>{});
-    status(error.name==='NotFoundError' ? 'Порт не вибрано' : 'Не вдалося відкрити COM-порт','bad',
-      error.name==='NotFoundError' ? 'Під’єднай адаптер і вибери його в діалозі браузера.' : error.message);
+    const cancelled=stage==='requestPort' && error.name==='NotFoundError';
+    log.event('connection-stage',{stage,result:cancelled?'not-selected':'error',errorName:error.name,errorMessage:error.message});
+    if (log.portState==='open') {
+      try {
+        await port.close();
+        log.portState='closed';
+      } catch (closeError) {
+        log.portState='close-failed';
+        log.event('port-close-error',{errorName:closeError.name,errorMessage:closeError.message});
+      }
+    }
+    log.closed=true;
+    status(cancelled ? 'Порт не вибрано' : serialStages[stage]+' · відмова','bad',
+      cancelled ? 'Під’єднай адаптер і вибери його в діалозі браузера.' : error.name+' · '+error.message);
+    updateDiagnostics();
+    return;
   } finally {
     connecting = false;
     updateControls();
   }
+  const current=newSession('real',log);
+  status('COM-порт відкрито','','Пробне читання FC03 регістра 2006…');
+  run(current);
 }
 async function stopSession(message) {
   if (!session) return;
@@ -3086,6 +3136,7 @@ async function stopSession(message) {
     if(message) log.counters.disconnect++;
     log.event('session-close',{reason:message || 'operator'});
     log.closed=true;
+    log.portState=previous ? 'closing' : 'closed';
     if (log.inFlight) {
       const {cycle,signals,words}=log.inFlight;
       cycle.reason=message ? 'disconnect' : 'session-ended';
@@ -3120,11 +3171,17 @@ async function stopSession(message) {
   let closeError;
   try {
     if (previous) await previous.close();
+    if (log) log.portState='closed';
   } catch (error) {
     closeError = error;
+    if (log) {
+      log.portState='close-failed';
+      log.event('port-close-error',{errorName:error.name,errorMessage:error.message});
+    }
   } finally {
     closing = false;
     updateControls();
+    if (log) updateDiagnostics();
     if (closeError && !message) status('COM-порт закрито з помилкою','bad',closeError.message);
   }
 }
@@ -3145,13 +3202,15 @@ function demoWords(elapsed,signals) {
   const block = sim?.block ?? 0;
   const pid = sim?.pid ?? 60;
   const voltage = digit(Math.abs(frequency)*8);
-  const known = new Map([[40005,target],[40004,digit(frequency)],[40008,voltage],[40007,digit(current)],[40030,pid],[40031,digit(feedback)],
+  const reference=sim?.manual ? sim.frequency : target;
+  const rsReference=Math.round(reference*10)&0xffff;
+  const known = new Map([[40005,reference],[40004,digit(frequency)],[40008,voltage],[40007,digit(current)],[40030,pid],[40031,digit(feedback)],
     [1001,Number(running)],[1002,Number(t>11 && t<27)],[1003,0],[1004,0],[1005,0],[1006,1],
     [1040,1],[1061,Number(running)],[1062,1-fault],[1063,fault],[1065,Number(t>26 && t<29)],
     [1073,Number(Boolean(block))],[1081,Number(running)],[1082,1-fault],[1083,fault],[1084,0],
     [1134,Math.round(feedback*10)],[1135,450],[1136,320],[40043,Math.round(Math.abs(frequency)*20)],[40044,Math.round(current*40)],
     [1189,500],[1206,fault?5:0],[1207,0],[2000,(running?0x8000:0)|block|(sim?.force ?? 0)],
-    [2001,Math.round((sim?.frequency ?? 30)*10)&0xffff],[2002,Math.round(pid*10)],[2003,sim?.inputs ?? 0],
+    [1139,rsReference],[2001,rsReference],[2002,Math.round(pid*10)],[2003,sim?.inputs ?? 0],
     [2004,0x3000|(sim?.channel ?? 1)],[2005,0x10],[2006,Number(running)|(block?4:0)|(frequency<0?0x4000:0)],
     [41020,0],[42001,384],[42004,32],[42005,32],
     [1156,Math.round(voltage*2.5)],
@@ -3668,7 +3727,7 @@ function updateParameterControls() {
     const enabled = writable && parameterValues.get(address)?.word!==undefined;
     const draftPort = plcPortContext(spec,draftFunctionWord);
     const currentPort = plcPortContext(spec,cachedParameterWord);
-    input.disabled = !enabled || Boolean(draftPort?.reason && !parameterDrafts.has(address));
+    input.disabled = session?.mode!=='real' || commandBusy;
     button.disabled = !enabled || Boolean(currentPort?.reason) || (spec.group===6 && cachedParameterWord(plcEnableAddress)!==0);
     if (note) {
       const reason = draftPort?.reason || (currentPort?.reason && !draftPort?.reason ? 'Зміна доступна в пакеті з новою функцією.' : '');
@@ -4063,6 +4122,8 @@ function updateParameterMapControls() {
   $('restoreMode').disabled = $('parameterMapVariant').disabled = active || commandBusy;
   if (parameterMap!==describedParameterMap) {
     describedParameterMap = parameterMap;
+    $('parameterMapPreview').hidden=!available;
+    renderParameterMapPreview();
     const words = parameterWordIndex(parameterMap);
     const writable = parameterMap.parameters.filter(({address,word})=>mapRestoreInput(address,word,id=>words.get(id))!==undefined).length;
     $('parameterMapInfo').textContent = (parameterMap.origin==='offline'?'Офлайн-карта · ':'Карта ПЧ · ')+'у карті: '+parameterMap.parameters.length+' · мають підтверджений формат запису: '+writable+
@@ -4312,6 +4373,22 @@ function mapReportRows(map){
       writable:word!==undefined && mapRestoreInput(address,word,lookup)!==undefined};
   });
 }
+function renderParameterMapPreview(){
+  if (!$('parameterMapPreview').open || !parameterMap) return;
+  const body=$('parameterMapPreviewRows');
+  const items=mapReportRows(parameterMap);
+  body.replaceChildren();
+  if (!items.length) {
+    const cell=body.insertRow().insertCell();
+    cell.colSpan=6;
+    cell.textContent='Карта не містить записів.';
+    return;
+  }
+  for (const item of items) {
+    const row=body.insertRow();
+    for (const value of [item.id,item.name,item.word,item.value,item.status,item.original]) row.insertCell().textContent=value ?? '—';
+  }
+}
 function parameterMapCsv(map) {
   return csvRows([
     ['Модель',map.model],['Дата зчитування (UTC)',map.createdAt],['Адреса Modbus',map.slave],
@@ -4494,9 +4571,10 @@ function initParameterMap() {
   $('saveParameterMap').addEventListener('click',()=>downloadParameterMap('json'));
   $('saveReadableMap').addEventListener('click',()=>downloadParameterMap('csv'));
   $('saveWordMap').addEventListener('click',()=>downloadParameterMap('docx'));
+  $('parameterMapPreview').addEventListener('toggle',renderParameterMapPreview);
   const fileInput = $('parameterMapFile');
   $('importParameterMap').addEventListener('click',()=>fileInput.click());
-  fileInput.addEventListener('change',async ()=>{
+  fileInput.onchange=async ()=>{
     const file = fileInput.files[0];
     fileInput.value = '';
     if (!file) return;
@@ -4511,7 +4589,7 @@ function initParameterMap() {
     } catch (error) {
       parameterMapFeedback('Не вдалося відкрити карту. '+error.message,'bad');
     }
-  });
+  };
 }
 
 const resize = new ResizeObserver(() => requestPlots());
@@ -4901,7 +4979,7 @@ function diagnosticExport() {
   const log=diagnostics;
   if (!log) return null;
   const profiles=new Map();
-  const cycles=history.map((point,index)=>{
+  const cycles=(log.monitoring?history:[]).map((point,index)=>{
     const channels=point.profile?.channels || [];
     if (point.profile) profiles.set(point.profile.id,channels);
     return {cycle:point.cycle,profile:point.profile?.id,csvRow:index+2,trendUtc:new Date(point.time).toISOString(),
@@ -4915,9 +4993,9 @@ function diagnosticExport() {
   });
   const events=log.events.values();
   return {format:'mfc710-rs-diagnostics',version:1,appVersion:diagnosticsVersion,session:log.id,
-    serial:log.serial,device:{model:'MFC710',firmware:log.firmware ?? null},
+    serial:log.serial,connection:{portState:log.portState,initialProbe:log.initialProbe},device:{model:'MFC710',firmware:log.firmware ?? null},
     clock:{monoOrigin:log.origin,utcOrigin:new Date(log.utcOrigin).toISOString(),unit:'ms'},
-    csvChannels:[...sessionSignals.values()].map(s=>({address:s.address,unit:chartUnit(s)})),
+    csvChannels:log.monitoring ? [...sessionSignals.values()].map(s=>({address:s.address,unit:chartUnit(s)})) : [],
     poll:{mode:$('pollMode').value,slowPeriod:slowPollMaxAge,last:log.summary},profiles:Object.fromEntries(profiles),
     limits:{cycles:maxHistory,evictedCycles:log.evicted || 0,clearedCycles:log.cleared,firstCycle:cycles[0]?.cycle,
       lastCycle:cycles.at(-1)?.cycle,events:log.events.limit,evictedEvents:log.events.dropped,
@@ -4928,17 +5006,19 @@ function diagnosticExport() {
 function updateDiagnostics() {
   const log=diagnostics;
   $('diagnosticSave').disabled=!log;
-  $('diagnosticRetry').disabled=!log || log.closed;
+  $('diagnosticRetry').disabled=!session?.diagnostics || log.closed;
   if (!log) {
     $('diagnosticHealth').textContent='Очікування сеансу RS-485.';
     $('diagnosticStats').textContent=$('diagnosticLog').textContent='';
     return;
   }
   const summary=log.summary;
-  const fresh=[...selected.keys()].filter(a=>currentWord(a)!==undefined).length;
+  const fresh=log.monitoring ? [...selected.keys()].filter(a=>currentWord(a)!==undefined).length : 0;
   const errors=Object.entries(log.counters).filter(([k])=>['timeout','crc','format','exception','incomplete','ambiguous','io','closed'].includes(k)).reduce((n,[,v])=>n+v,0);
   const stamp=log.lastSuccess===undefined ? '—' : clock(log.at(log.lastSuccess),true);
-  $('diagnosticHealth').textContent=(log.closed ? 'Порт закритий' : 'Порт відкритий')+
+  const portLabels={'not-opened':'Порт ще не відкрито',open:'Порт відкритий',closing:'Закриття порту',
+    closed:'Порт закритий','close-failed':'Помилка закриття порту'};
+  $('diagnosticHealth').textContent=(portLabels[log.portState] ?? (log.closed ? 'Порт закритий' : 'Порт відкритий'))+
     ' · відповідь вузла у циклі '+(summary?.answered ? 'є' : '—')+' · актуальні '+fresh+'/'+selected.size+
     ' · отримано '+(summary?.valid ?? 0)+'/'+(summary?.scheduled ?? 0)+' · останній успішний обмін '+stamp+
     ' · транзакцій успішно '+log.counters.ok+' · помилок '+errors;
@@ -4951,7 +5031,8 @@ function updateDiagnostics() {
     ' · тайм-аути '+log.counters.timeout+' · CRC '+log.counters.crc+' · винятки '+log.counters.exception+
     ' · недоступні адреси '+log.isolation.unavailable.size+' · витіснено подій '+log.events.dropped;
   $('diagnosticLog').textContent=log.events.values().slice(-6).map(e=>
-    '#'+e.seq+' '+clock(log.at(e.mono),true)+' · '+e.type+(e.tx ? ' #'+e.tx+' FC'+e.fn+' @'+e.first : '')+
+    '#'+e.seq+' '+clock(log.at(e.mono),true)+' · '+e.type+(e.stage ? ' · '+(serialStages[e.stage] ?? 'Початковий FC03 @2006') : '')+
+    (e.tx ? ' #'+e.tx+' FC'+e.fn+' @'+e.first : '')+
     ' '+(e.result || e.reason || '')+(e.tabWasHidden ? ' · вкладку було приховано' : '')+
     (e.exceptionCode ? ' ('+e.exceptionCode+')' : '')).join('\n');
 }
@@ -5217,7 +5298,6 @@ $('arm').addEventListener('change',() => {
     demonstration.output = latest.get(40004)?.value ?? 0;
     demonstration.manual = true;
   }
-  if (!$('arm').checked) commandFeedback('');
   updateControls();
 });
 $('startDrive').addEventListener('click',() => requestCommand('start'));
@@ -5245,11 +5325,7 @@ const forceBoxes = [['forceStart',0x40],['forceSpeed',0x20],['forcePid',0x10]];
 function showForceSelection(word) {
   forceBoxes.forEach(([id,bit])=>{ $(id).checked = Boolean(word&bit); });
 }
-$('forcePanel').addEventListener('toggle',() => {
-  if (!$('forcePanel').open) return;
-  showForceSelection(currentWord(2000));
-  forcedInputNodes.forEach((node,index)=>{ node.checked = Boolean(currentWord(2003)&(1<<index)); });
-});
+$('forcePanel').addEventListener('toggle',updateControls);
 $('applyForce').addEventListener('click',() => requestCommand('force',forceBoxes.reduce((mask,[id,bit]) => mask|($(id).checked ? bit : 0),0)));
 $('applyInputs').addEventListener('click',() => requestCommand('inputs',forcedInputNodes.reduce((mask,node,index)=>mask|(node.checked ? 1<<index : 0),0)));
 $('restoreInputs').addEventListener('click',() => requestCommand('restore'));
@@ -5289,146 +5365,98 @@ initParameterPanel();
 group0.slice(0,4).forEach(addSignal);
 renderSignals();
 'use strict';
-(function initOfflineTools(){
-  let copy=offlineCopy(),sourceName='',files={A:null,B:null},comparison=[],filtered=[];
-  const revisions={offlineFile:0,compareFileA:0,compareFileB:0};
-  function button(text,action){
-    const element=document.createElement('button');
-    element.type='button';element.textContent=text;element.onclick=action;
-    return element;
+(function initMapComparison(){
+  const files={A:null,B:null};
+  const revisions={A:0,B:0};
+  let comparison=[],filtered=[];
+
+  function sourceText(side){
+    const file=files[side];
+    if (!file) return 'Карту '+side+' не завантажено.';
+    const {name,map}=file;
+    return name+' · ПЗ '+(map.firmware ?? 'невідоме')+' · '+(map.variant ? map.variant+' В' : 'виконання невідоме');
   }
-  function fillGroups(id){
-    $(id).add(new Option('Усі групи',''));
-    parameterGroupTitles.forEach((title,group)=>{if(group) $(id).add(new Option(group+' · '+title,String(group)));});
-  }
-  function matches(address,id,name,prefix){
-    const group=$(prefix+'Group').value,search=$(prefix+'Query').value.trim().toLocaleLowerCase('uk');
-    return (!group || id.split('.')[0]===group) && (id+' '+address+' '+name).toLocaleLowerCase('uk').includes(search);
-  }
-  function catalogList(value=$('offlineParam').value){
-    const select=$('offlineParam');
-    select.replaceChildren();
-    for(const spec of parameterCatalog.values()){
-      if(mapAddressAllowed(spec.address) && matches(spec.address,spec.id,spec.name,'offline'))
-        select.add(new Option(spec.id+' · '+spec.name,String(spec.address)));
-    }
-    if([...select.options].some(o=>o.value===value)) select.value=value;
-    editorRule();
-  }
-  function editorRule(){
-    const spec=parameterCatalog.get(Number($('offlineParam').value));
-    const lookup=id=>copy.states.get(id)?.word;
-    const form=spec?.format,port=plcPortContext(spec,lookup);
-    const reason=port?.reason || (!form?'Формат запису не підтверджено.':'');
-    const options=form?.options || (spec?.group===6 && spec.address===plcFunctionAddress(spec)?spec.displayFormat?.options:null);
-    const choice=$('offlineChoice'),field=$('offlineValue');
-    choice.hidden=!options;field.hidden=Boolean(options);
-    field.disabled=choice.disabled=$('offlineApply').disabled=Boolean(reason);
-    const value=restoreInput(spec,lookup(spec?.address),lookup);
-    choice.replaceChildren(new Option('Вибрати…',''));
-    if(options) for(const [code,label] of Object.entries(options)){
-      if(label && encodeParameter(spec,code,lookup)!==undefined) choice.add(new Option(code+' · '+label,code));
-    }
-    field.value=choice.value=value ?? '';
-    $('offlineRules').textContent=spec?[reason || (options?'Допустимі значення у списку.':
-      form.min+' … '+form.max+' '+(form.unit || '')+' · крок '+1/form.divisor),
-      'TWERD '+spec.source.edition+' · с. '+spec.source.page,spec.revisionNote || ''].join(' '):'Параметрів за цим запитом немає.';
-  }
-  function editorRows(){
-    const body=$('offlineRows');body.replaceChildren();
-    const lookup=id=>copy.states.get(id)?.word,original=id=>copy.original.get(id)?.word;
-    for(const [address,state] of [...copy.states].sort(([a],[b])=>a-b)){
-      const spec=parameterCatalog.get(address),id=spec?.id || Math.floor((address-40000)/1000)+'.'+address%1000;
-      const modified=['prepared','edited','removed'].includes(state.status);
-      if(($('offlineChanged').checked && !modified) || !matches(address,id,spec?.name || '','offline')) continue;
-      const row=body.insertRow(),before=copy.original.get(address);
-      for(const v of [id,spec?.name || 'Регістр '+address,parameterText(spec,before?.word,original,copy.source.firmware),parameterText(spec,state.word,lookup,copy.source.firmware),stateLabels[state.status]])
-        row.insertCell().textContent=v;
-      const actions=row.insertCell();
-      if(spec && mapAddressAllowed(address) && spec.format) actions.append(button('Редагувати',()=>{catalogList(String(address));$('offlineParam').focus();}));
-      if(modified) actions.append(button('Скасувати',()=>{undoOffline(copy,address);renderEditor();}));
-      if(state.status!=='removed') actions.append(button('Вилучити',()=>{removeOffline(copy,address);renderEditor();}));
-    }
-  }
-  function renderEditor(){
-    $('offlineSource').textContent=(sourceName?'Вихідний файл '+sourceName:'Нова карта MFC710')+' · робоча копія офлайн.';
-    $('offlineVariant').value=copy.source.variant ?? '';
-    $('offlineFirmware').value=copy.source.firmware ?? '';
-    $('offlineVariant').disabled=$('offlineFirmware').disabled=Boolean(sourceName);
-    catalogList();editorRows();
-  }
-  function setSource(map,name){
-    copy=offlineCopy(map);sourceName=name;
-    $('offlineFeedback').textContent='';
-    $('offlineGroup').value=$('offlineQuery').value='';$('offlineChanged').checked=false;
-    renderEditor();
-  }
-  function profileInput(){
-    const field=$('offlineFirmware');
-    if(!field.validity.valid){field.reportValidity();return false;}
-    if(!sourceName){
-      copy.source.firmware=field.value===''?null:field.valueAsNumber;
-      copy.source.variant=Number($('offlineVariant').value) || null;
-    }
-    return true;
-  }
-  async function loadFile(id,onSuccess,errorId){
-    const field=$(id),file=field.files[0],revision=++revisions[id];field.value='';
-    if(!file) return;
-    try{
-      if(file.size>1024*1024) throw Error('Файл перевищує 1 МБ.');
-      const map=parseParameterMap((await file.text()).replace(/^\uFEFF/,''));
-      if(revision===revisions[id]) onSuccess(map,file.name);
-    }catch(error){if(revision===revisions[id]) $(errorId).textContent='Файл не відкрито. '+error.message;}
-  }
-  function showComparison(){
-    const a=files.A,b=files.B;
-    const describe=file=>file?file.name+' (ПЗ '+(file.map.firmware ?? '—')+', '+(file.map.variant ?? '—')+' В)':'—';
-    $('compareSources').textContent='A · '+describe(a)+' / B · '+describe(b);
-    comparison=a && b?compareMaps(a.map,b.map,parameterCatalog,parameterText):[];
-    const body=$('compareRows');body.replaceChildren();
+  function showRows(){
+    const group=$('compareGroup').value;
+    const query=$('compareQuery').value.trim().toLocaleLowerCase('uk');
     const status=$('compareStatus').value;
-    filtered=comparison.filter(r=>matches(r.address,r.id,r.name,'compare') && (!status || (status==='changes'?r.status!=='equal':r.status===status)));
-    for(const r of filtered){
+    filtered=comparison.filter(row=>
+      (!group || row.id.split('.')[0]===group) &&
+      (row.id+' '+row.address+' '+row.name).toLocaleLowerCase('uk').includes(query) &&
+      (!status || (status.startsWith('raw-') ? status==='raw-'+row.rawStatus : status===row.status)));
+    const body=$('compareRows');
+    body.replaceChildren();
+    const cell=(state,value)=>state?.word===undefined ? stateLabels[state?.status || 'absent'] :
+      value+' · WORD '+state.word+' · '+stateLabels[state.status];
+    for(const item of filtered){
       const row=body.insertRow();
-      const cell=(state,value)=>state?.word===undefined?stateLabels[state?.status || 'absent']:value+' · WORD '+state.word+' · '+stateLabels[state.status];
-      for(const v of [r.id,r.name,r.unit || '—',cell(r.a,r.valueA),cell(r.b,r.valueB),r.rawEqual===null?'—':r.rawEqual?'Так':'Ні',comparisonLabels[r.status]]) row.insertCell().textContent=v;
+      if (item.rawStatus==='different') row.className='map-word-difference';
+      for(const value of [item.id,item.name,item.unit || '—',cell(item.a,item.valueA),cell(item.b,item.valueB),
+        rawComparisonLabels[item.rawStatus],comparisonLabels[item.status]]) row.insertCell().textContent=value;
     }
-    const eq=comparison.filter(r=>r.status==='equal').length,diff=comparison.filter(r=>r.status==='different').length;
-    $('compareSummary').textContent=a && b?'Усього '+comparison.length+' · збіги '+eq+' · відмінності '+diff+
-      ' · відсутні або непорівнювані '+(comparison.length-eq-diff)+' · у вибірці '+filtered.length:'Відкрий карти A та B.';
-    $('compareCsv').disabled=$('compareSwap').disabled=!a || !b;
+    if (!files.A || !files.B) {
+      $('compareSummary').textContent='Відкрий карти A та B.';
+      return;
+    }
+    const {rawEqual,rawDifferent,rawMissing,semanticEqual,semanticDifferent,semanticUnknown}=comparisonCounts(comparison);
+    $('compareSummary').textContent='Сирі слова — збіги '+rawEqual+' · відмінності '+rawDifferent+' · бракує слова '+rawMissing+
+      '. Семантика — збіги '+semanticEqual+' · відмінності '+semanticDifferent+' · без висновку '+semanticUnknown+
+      '. У вибірці '+filtered.length+' із '+comparison.length+'.';
   }
-  fillGroups('offlineGroup');fillGroups('compareGroup');
-  for(const [k,v] of Object.entries(comparisonLabels)) $('compareStatus').add(new Option(v,k));
-  $('offlineNew').onclick=()=>{++revisions.offlineFile;setSource(emptyOfflineMap(),'');};
-  $('offlineFile').onchange=()=>loadFile('offlineFile',setSource,'offlineFeedback');
-  $('offlineApply').onclick=()=>{
+  function refreshComparison(){
+    const a=files.A?.map,b=files.B?.map;
+    comparison=a && b ? compareMaps(a,b,parameterCatalog,parameterText) : [];
+    $('compareSwap').disabled=$('compareCsv').disabled=!a || !b;
+    $('compareCompatibility').textContent=a && b ?
+      mapProfileLabels[compareMapProfiles(a,b)]+'. Фізичне перенесення потребує перевірки карти через «Порівняти з ПЧ».' : '';
+    showRows();
+  }
+  async function loadFile(side){
+    const field=$('compareFile'+side),file=field.files[0];
+    if (!file) return;
+    field.value='';
+    const revision=++revisions[side],display=$('compareSource'+side);
+    display.textContent='Завантаження '+file.name+'…';
     try{
-      if(!profileInput()) return;
-      const field=$('offlineChoice').hidden?$('offlineValue'):$('offlineChoice');
-      changeOffline(copy,parameterCatalog.get(Number($('offlineParam').value)),field.value);
-      $('offlineFeedback').textContent='Значення збережено у робочій копії.';editorRows();editorRule();
-    }catch(error){$('offlineFeedback').textContent=error.message;}
+      if (file.size>1024*1024) throw Error('Файл перевищує 1 МБ.');
+      const map=parseParameterMap((await file.text()).replace(/^\uFEFF/,''));
+      if (revision!==revisions[side]) return;
+      files[side]={map,name:file.name};
+      display.textContent=sourceText(side);
+      refreshComparison();
+    }catch(error){
+      if (revision===revisions[side]) display.textContent=sourceText(side)+' Файл «'+file.name+'» не відкрито. '+error.message;
+    }
+  }
+  $('compareGroup').add(new Option('Усі групи',''));
+  parameterGroupTitles.forEach((title,group)=>{
+    if (group) $('compareGroup').add(new Option(group+' · '+title,String(group)));
+  });
+  const filter=$('compareStatus');
+  for(const [id,label] of Object.entries(rawComparisonLabels)) filter.add(new Option(label,'raw-'+id));
+  for(const [id,label] of Object.entries(comparisonLabels)) filter.add(new Option(label,id));
+  for(const side of ['A','B']){
+    $('chooseCompare'+side).onclick=()=>$('compareFile'+side).click();
+    $('compareFile'+side).onchange=()=>loadFile(side);
+    $('compareSource'+side).textContent=sourceText(side);
+  }
+  $('compareSwap').onclick=()=>{
+    ++revisions.A;
+    ++revisions.B;
+    [files.A,files.B]=[files.B,files.A];
+    for(const side of ['A','B']) $('compareSource'+side).textContent=sourceText(side);
+    refreshComparison();
   };
-  $('offlineParam').onchange=editorRule;
-  $('offlineGroup').onchange=$('offlineQuery').oninput=()=>{catalogList();editorRows();};
-  $('offlineChanged').onchange=editorRows;
-  $('offlineFirmware').onchange=$('offlineVariant').onchange=profileInput;
-  $('offlineReset').onclick=()=>{copy.states=new Map(copy.original);renderEditor();};
-  for(const format of ['Json','Csv','Docx']) $('offline'+format).onclick=()=>{
-    if(profileInput()) downloadParameterMap(format.toLowerCase(),exportOffline(copy));
-  };
-  for(const side of ['A','B']) $('compareFile'+side).onchange=()=>loadFile('compareFile'+side,(map,name)=>{
-    files[side]={map,name};showComparison();
-  },'compareSummary');
-  $('compareSwap').onclick=()=>{++revisions.compareFileA;++revisions.compareFileB;[files.A,files.B]=[files.B,files.A];showComparison();};
-  $('compareGroup').onchange=$('compareQuery').oninput=$('compareStatus').onchange=showComparison;
+  $('compareGroup').onchange=$('compareQuery').oninput=filter.onchange=showRows;
   $('compareCsv').onclick=()=>{
-    const link=document.createElement('a'),url=URL.createObjectURL(new Blob(['\uFEFF',comparisonCsv(filtered)],{type:'text/csv;charset=utf-8'}));
-    link.href=url;link.download='MFC710-comparison.csv';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const link=document.createElement('a');
+    const url=URL.createObjectURL(new Blob(['\uFEFF',comparisonCsv(filtered)],{type:'text/csv;charset=utf-8'}));
+    link.href=url;
+    link.download='MFC710-comparison.csv';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
-  renderEditor();showComparison();
+  refreshComparison();
 })();
 </script>
 </body>

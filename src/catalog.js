@@ -373,7 +373,7 @@ const pchFormats = new Map([
   ...[134,135,136,138,140,142,143,147,148,149,151,152,153,156,159,163,176,182,183,184,187]
     .map(n=>[n,{unit:'%',divisor:10}]),
   ...[137,150,154,155,157,186].map(n=>[n,{unit:'%',divisor:10,signed:true}]),
-  ...[133,164,165,166].map(n=>[n,{unit:'Гц',divisor:10,signed:true}]),
+  ...[133,139,164,165,166].map(n=>[n,{unit:'Гц',divisor:10,signed:true}]),
   ...[167].map(n=>[n,{unit:'Гц',divisor:10}]),
   [190,{unit:'хв',divisor:1}],[195,{unit:'хв',divisor:1}]
 ]);

@@ -157,6 +157,11 @@ async function collectPoll(log,cycle,transport,makePlan,signals,active,priorityP
     const linked=event?.tx>before ? event : null;
     Object.assign(block,{start:linked?.start ?? block.start,end:linked?.end ?? log.now(),tx:linked?.tx,
       result:error?.code || (error?'io':'ok'),exceptionCode:error?.exceptionCode});
+    if (phase==='probe' && !log.initialProbe) {
+      log.initialProbe={first,count,unit:log.serial.unit,result:block.result,tx:block.tx,
+        exceptionCode:block.exceptionCode,errorName:error?.name,errorMessage:error?.message};
+      log.event('connection-stage',{stage:'probe',fn:3,...log.initialProbe});
+    }
     if (!active()) {block.result='disconnect';return;}
     if (error) {
       if (error.code==='io' || error.code==='closed') ioError=error;

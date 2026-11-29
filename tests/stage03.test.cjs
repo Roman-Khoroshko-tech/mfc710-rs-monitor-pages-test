@@ -24,9 +24,8 @@ test('Копії сталих частот використовують той �
 });
 
 test('Сирий код поза відомим переліком не підтверджує семантичний збіг',()=>{
-  const m=require('../src/maps.js');
-  const a={...m.emptyOfflineMap(),firmware:1263,variant:400,parameters:[{address:44023,word:3}]};
-  const [r]=m.compareMaps(a,a,require('../src/catalog.js').parameterCatalog);
+  const a=base([[44023,3]]);
+  const [r]=M.compareMaps(a,a,specs);
   assert.equal(r.rawEqual,true);assert.equal(r.status,'format');
 });
 test('Копії констант 5.120–5.143 декодуються як знакові числа',()=>{
@@ -39,8 +38,13 @@ const {parameterCatalog:specs,catalog:pch}=require('../src/catalog.js');
 const spec=id=>specs.get(id);
 const base=(rows=[])=>M.parseParameterMap(JSON.stringify({format:'mfc710-parameter-map',version:1,model:'MFC710',
   firmware:1263,variant:400,complete:false,parameters:rows.map(([address,word])=>({address,word}))}));
+const previousMap={
+  ...base([[42011,0],[41254,65535]]),version:2,origin:'offline',legacyCounts:true,
+  readStates:[{address:42012,status:'unavailable'}],
+  edits:[{address:42011,before:{status:'read',word:65414}},{address:42013,before:{status:'read',word:1}}]
+};
 
-test('Номери, групи, сторінки інструкції та межі редактора',()=>{
+test('Номери, групи й сторінки інструкції в єдиному каталозі параметрів',()=>{
   const groups=Array(7).fill(0);
   for(const [address,s] of specs){
     groups[s.group]++;
@@ -55,44 +59,14 @@ test('Номери, групи, сторінки інструкції та ме�
   assert.equal(spec(41067).source.page,87);
 });
 
-test('Порожня карта, крок, межі, нуль і сире слово',()=>{
-  const copy=M.offlineCopy();
-  assert.deepEqual(M.exportOffline(copy).parameters,[]);
-  for(const input of ['','550.1','-550.1','0.01','NaN']) assert.throws(()=>M.changeOffline(copy,spec(42011),input));
-  for(const [v,w] of [['-550',60036],['0',0],['550',5500]]) {
-    M.changeOffline(copy,spec(42011),v);
-    assert.equal(copy.states.get(42011).word,w);
-  }
-  M.undoOffline(copy,42011);
-  assert.equal(copy.states.size,0);
-  assert.throws(()=>M.changeOffline(copy,spec(41009),'3'));
-});
-
-test('v1 → окрема копія v2 → повторне відкриття, вилучення та відновлення',()=>{
-  const source=base([[42011,0],[41254,65535]]),snapshot=JSON.stringify(source);
-  const copy=M.offlineCopy(source);
-  M.changeOffline(copy,spec(42011),'-12,2');
-  M.removeOffline(copy,41254);
-  const exported=M.exportOffline(copy);
-  assert.equal(exported.origin,'offline');assert.equal(exported.complete,false);
-  assert.equal(exported.parameters[0].word,65414);
-  assert.equal(JSON.stringify(source),snapshot);
-  const again=M.offlineCopy(M.parseParameterMap(JSON.stringify(exported)));
-  M.undoOffline(again,42011);M.undoOffline(again,41254);
-  assert.equal(again.states.get(42011).word,0);assert.equal(again.states.get(41254).word,65535);
-});
-
-test('ПЛК офлайн відхиляє невідомий контекст, константу, непідтриману функцію й зайвий порт',()=>{
-  const copy=M.offlineCopy();
-  assert.throws(()=>M.changeOffline(copy,spec(46003),'2'));
-  for(const fn of [0,8]){
-    M.changeOffline(copy,spec(46001),String(fn));
-    assert.throws(()=>M.changeOffline(copy,spec(46003),'2'));
-  }
-  assert.throws(()=>M.changeOffline(copy,spec(46001),'40'));
-  M.changeOffline(copy,spec(46001),'1');M.changeOffline(copy,spec(46003),'511');
-  assert.throws(()=>M.changeOffline(copy,spec(46003),'512'));
-  assert.equal(M.exportOffline(copy).parameters.at(-1).word,511);
+test('Раніше збережена v2 зберігає початкові слова, нуль, невідомі адреси та вилучення',()=>{
+  const map=M.parseParameterMap(JSON.stringify(previousMap));
+  assert.deepEqual(map.parameters,previousMap.parameters);
+  assert.deepEqual(map.edits,previousMap.edits);
+  assert.deepEqual(M.mapStates(map).get(42011),{status:'edited',word:0});
+  assert.deepEqual(M.mapStates(map).get(42012),{status:'unavailable'});
+  assert.deepEqual(M.mapStates(map).get(42013),{status:'removed'});
+  assert.deepEqual(M.parseParameterMap(JSON.stringify({...map,parameters:[],edits:[]})).parameters,[]);
 });
 
 test('Порівняння за адресою, двосторонні пропуски, якість та CSV',()=>{
@@ -109,8 +83,22 @@ test('Порівняння за адресою, двосторонні проп�
   }
 });
 
+test('1529 невизначених адрес дають окремі підсумки сирих слів і семантики',()=>{
+  const words=[];
+  for(let group=1;group<=6;group++) for(let index=1;index<=255;index++){
+    if(group===4 && index===2) continue;
+    words.push([40000+group*1000+index,0]);
+  }
+  const a={...base(words),variant:null},b={...base(words),variant:null};
+  b.parameters.at(-1).word=65535;
+  const rows=M.compareMaps(a,b,specs);
+  assert.deepEqual(M.comparisonCounts(rows),{rawEqual:1528,rawDifferent:1,rawMissing:0,semanticEqual:0,semanticDifferent:0,semanticUnknown:1529});
+  assert.equal(rows.at(-1).profileStatus,'unknown');
+  assert.match(M.comparisonCsv([rows.at(-1)]),/"Слова різні";"Невизначені дані профілю"/);
+});
+
 test('v2 відхиляє перетин станів, некоректне слово, адресу доступу; офлайн ніколи не є повною копією',()=>{
-  const model=M.emptyOfflineMap();
+  const model={...previousMap,parameters:[],readStates:[],edits:[]};
   for(const patch of [{parameters:[{address:44002,word:0}]},{parameters:[{address:42011,word:-1}]},
     {parameters:[{address:42011,word:0}],readStates:[{address:42011,status:'error'}]},
     {edits:[{address:42011,before:{status:'unread',word:0}}]}]){

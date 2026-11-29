@@ -43,6 +43,7 @@ canvas.trend-navigable:active{cursor:grabbing}
 #trendFileError:not(:empty){color:var(--red)}
 
 #stopContext,#unblockContext,#commandContext{min-block-size:3em}
+#rsReference{display:block}
 .io-list .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.25em,1fr))}
 #analogInputs,#analogOutputs{grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr))}
 .signal-reading{text-align:right}
@@ -58,6 +59,6 @@ canvas.trend-navigable:active{cursor:grabbing}
 .map-scroll { overflow: auto; max-height: 26rem; margin: .6rem 0; }
 .map-scroll table { width: 100%; border-collapse: collapse; }
 .map-scroll th, .map-scroll td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--line); }
-#offlineParam { max-width: min(34rem,87vw); }
-#offlineTools input[type="file"] { width: 21rem; max-width: 100%; }
+#compareSourceA,#compareSourceB { overflow-wrap: anywhere; }
+.map-word-difference { background: var(--red-soft); }
 #restoreSelection label { display: block; }
