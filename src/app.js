@@ -756,9 +756,12 @@ function updatePollUI() {
   const field = $('period');
   const {min,max} = manualPollBounds(configuration);
   field.disabled = !manual;
+  field.hidden = !manual;
+  $('autoPeriod').hidden = manual;
+  $('manualPoll').querySelector('label').htmlFor = manual ? field.id : 'autoPeriod';
   field.min = min;
   field.max = max;
-  if (document.activeElement!==field || !manual) field.value = normalizeManualPeriod(preferredManualPeriod,{min,max});
+  if (manual && document.activeElement!==field) field.value = normalizeManualPeriod(preferredManualPeriod,{min,max});
   $('pollMinimum').textContent = manual ? 'Мінімум – '+min+' мс' : 'Задано – '+configuration.floor+' мс';
   const actual = configuration.key===pollTiming.key ? pollTiming.actual : undefined;
   $('pollActual').textContent = 'Фактичний інтервал – '+(actual===undefined ? '—' : Math.round(actual)+' мс');
@@ -983,9 +986,24 @@ function requestCommand(kind,value) {
     const dialog=$('startConfirmDialog');
     if (dialog.open) return;
     session.diagnostics?.checkClock();
-    startConfirmation={session,clickedAt,generation:session.diagnostics?.generation,controlEpoch:session.controlEpoch};
-    $('startConfirmText').textContent=session.mode==='demo' ? 'Імітувати пуск насоса?' :
+    const sourceWord=currentWord(2004);
+    let value=null;
+    let prompt=session.mode==='demo' ? 'Імітувати пуск насоса?' :
       'Подати ПУСК на MFC710 (адреса '+$('address').value+')? Переконайся, що механізм готовий до пуску.';
+    if (session.mode==='real' && (sourceWord&0x2000)) {
+      if (sourceWord&0xc000) return commandFeedback('Пуск скасовано: діє постійна частота або аварійне завдання.','bad');
+      const scale=speedScale(currentWord(41020));
+      if (!scale) return commandFeedback('Пуск очікує зчитування режиму ПЧ для визначення одиниць завдання.','bad');
+      const field=$('frequency');
+      if (!field.valueAsNumber) return commandFeedback('Перед пуском задай ненульове завдання RS і натисни «Передати завдання».','bad');
+      if (!field.reportValidity()) return;
+      const requested=field.valueAsNumber*Number($('direction').value);
+      value={scale,word:Math.round(requested*scale)};
+      prompt+=' Завдання RS: '+numberText(Math.abs(requested))+' '+(scale===10 ? 'Гц' : 'об/хв')+
+        (requested<0 ? ', вліво.' : ', вправо.');
+    }
+    startConfirmation={session,clickedAt,value,generation:session.diagnostics?.generation,controlEpoch:session.controlEpoch};
+    $('startConfirmText').textContent=prompt;
     dialog.showModal();
     return;
   }
@@ -1018,7 +1036,7 @@ async function executeDriveCommand(transport,{kind,value},stillPermitted,onWrite
   let checkedAt=log?.now(),checkedGeneration=log?.generation;
   const [startSignal,,,rsPermission] = await transport.read(1037,4);
   const [sourceWord,pidSource,modeWord] = await transport.read(2004,3);
-  const [controlWord,reference] = await transport.read(2000,2);
+  const [controlWord] = await transport.read(2000,2);
   const [running,ready,fault] = await transport.read(1061,3);
   const check = (condition,message) => {
     if (!condition) throw new RtuError('interlock',message);
@@ -1168,11 +1186,20 @@ async function executeDriveCommand(transport,{kind,value},stillPermitted,onWrite
   check(running===0 && ready!==0 && fault===0 && !(modeWord&13),
     'ПЧ має бути зупинений, готовий і без активної аварії чи блокування');
   check(!(controlWord&0xf002),'На ПЧ є збережена команда Пуск, блокування або активний біт скидання');
-  if (sourceWord&0x2000) check(signed(reference)!==0,'Перед пуском задай ненульове завдання RS');
   const [overrides] = await transport.read(2003,1);
   check(Number.isInteger(overrides) && !(overrides&0x8000),'Перед пуском поверни фізичні DI');
   const [blocked] = await transport.read(1073,1);
   check(blocked===0,'ПЧ сигналізує блокування або стан PCH.073 невідомий');
+  check(Boolean(value)===Boolean(sourceWord&0x2000),'Пуск скасовано: джерело завдання змінилося. Підтвердь пуск повторно.');
+  if (value) {
+    check(!(sourceWord&0xc000),'Пуск скасовано: діє постійна частота або аварійне завдання.');
+    const [operationMode] = await transport.read(41020,1);
+    check(speedScale(operationMode)===value.scale,'Пуск скасовано: одиниці завдання ПЧ змінилися. Перевір завдання.');
+    const [reference] = await transport.read(2001,1);
+    check(registerWord(reference),'Пуск скасовано: не вдалося прочитати завдання RS.');
+    check(signed(reference)!==0,'Перед пуском задай ненульове завдання RS і натисни «Передати завдання».');
+    check(signed(reference)===value.word,'Пуск скасовано: завдання або напрямок у ПЧ відрізняються від введених. Натисни «Передати завдання» і повтори пуск.');
+  }
   await write(2000,controlWord|0x8000);
   return 'Команду «Пуск» підтверджено читанням. Перевір стан «Робота».';
 }
@@ -1186,6 +1213,7 @@ function showPlanOutcome(command,results,failure) {
     return item;
   }));
   const count = results.filter(row=>row.status==='confirmed').length;
+  showParameterProgress('Запис',results.filter(row=>row.status!=='pending').length,results.length);
   parameterFeedback('Підтверджено '+count+' із '+results.length+'. '+(failure?.message || 'План виконано.'),failure ? 'bad' : 'good');
 }
 async function handleParameterPlan(current,transport,command,checkpoint) {
@@ -1203,7 +1231,10 @@ async function handleParameterPlan(current,transport,command,checkpoint) {
       read:async address=>(await checkedTransport.read(address,1))[0],
       verifyTarget:command.restore ? ()=>verifyRestoreTarget(checkedTransport,command.restore) : undefined,
       execute:(value,onSend)=>executeDriveCommand(checkedTransport,{kind:'parameter',value},permitted,onSend),
-      onProgress:i=>parameterFeedback('Крок '+(i+1)+' із '+command.value.length+' · '+parameterCatalog.get(command.value[i].address).id)
+      onProgress:i=>{
+        showParameterProgress('Запис',i,command.value.length);
+        parameterFeedback('Крок '+(i+1)+' із '+command.value.length+' · '+parameterCatalog.get(command.value[i].address).id);
+      }
     });
     if (session && session!==current) return;
     if (failure?.code==='rs-denied' || failure?.writeRejected || results.some(row=>row.status==='unknown')) $('arm').checked = false;
@@ -1491,6 +1522,13 @@ function parameterFeedback(message,tone='') {
   $('parameterStatus').textContent = message;
   $('parameterStatus').dataset.tone = tone;
 }
+function showParameterProgress(operation,done,total) {
+  const bar = $('parameterProgressBar');
+  bar.max = total;
+  bar.value = done;
+  $('parameterProgressText').textContent = operation+' · '+Math.floor(done*100/total)+'% · '+done+' із '+total+' рег.';
+  $('parameterProgress').classList.add('has-progress');
+}
 function parameterEditSpec(address) {
   return session?.motorFormats.get(address)?.spec ?? parameterCatalog.get(address);
 }
@@ -1549,10 +1587,12 @@ function updateParameterControls() {
     scan.disabled = !canRead || Boolean(parameterGroupScan || parameterMapJob);
   }
   $('stopParameterScan').disabled = !parameterGroupScan;
+  $('stopParameterScan').hidden = !parameterGroupScan;
   const writable = canWriteParameters();
   $('writeAllParameters').disabled = !writable || !parameterDrafts.size;
   updateParameterMapControls();
   $('cancelParameterBatch').disabled = !parameterBatchActive || parameterBatchCancelled;
+  $('cancelParameterBatch').hidden = !parameterBatchActive;
   $('parameterDraftCount').textContent = parameterDrafts.size ? 'Змінено: '+parameterDrafts.size : '';
   for (const [address,{spec,input,button,note,formatButton}] of parameterRowNodes) {
     const motorContext=session?.motorFormats.get(address);
@@ -1631,6 +1671,7 @@ function renderParameters(section) {
     if (motorFormatAddresses.has(spec.address)) {
       formatButton=document.createElement('button');
       formatButton.type='button';
+      formatButton.className='motor-format-button';
       formatButton.textContent='Звірити масштаб';
       formatButton.setAttribute('aria-label','Звірити масштаб '+spec.id);
       formatButton.addEventListener('click',()=>reviewMotorFormat(catalogSpec));
@@ -1709,6 +1750,7 @@ function beginParameterWrites(changes,batch,restore=null) {
   parameterBatchCancelled = false;
   queuedCommand = {kind:'parameterPlan',value:changes,restore,batch};
   commandBusy = true;
+  showParameterProgress('Запис',0,changes.length);
   parameterFeedback('Перевірка стану перед записом…');
   updateControls();
   wakePoll?.();
@@ -1800,6 +1842,7 @@ function startParameterGroupScan(section) {
   const first = 40000+section.group*1000;
   const addresses = Array.from({length:255},(_,index)=>first+index+1);
   parameterGroupScan = {section,blocks:mapReadBlocks(addresses),words:new Map(),failed:new Map(),unavailable:0,errors:0,done:0};
+  showParameterProgress('Група '+section.group,0,addresses.length);
   groupScanFeedback('Група '+section.group+' · перевірено 0 із 255 адрес…');
   updateParameterControls();
   wakePoll?.();
@@ -1831,6 +1874,7 @@ async function readParameterGroupStep(current,transport) {
     for (let offset=0;offset<count;offset++) scan.failed.set(first+offset,message);
   }
   scan.done+=count;
+  showParameterProgress('Група '+scan.section.group,scan.done,255);
   if (!scan.blocks.length) finishParameterGroupScan(scan,false);
   else groupScanFeedback('Група '+scan.section.group+' · перевірено '+scan.done+' із 255 адрес…');
 }
@@ -1906,6 +1950,7 @@ function createParameterGroup(group,title) {
 }
 function initParameterPanel() {
   initParameterMap();
+  initParameterTabs();
   $('motorFormatForm').addEventListener('submit',event=>{
     event.preventDefault();
     if (event.submitter===$('confirmMotorFormat')) confirmMotorFormat();
@@ -1976,9 +2021,10 @@ function mapReadBlocks(addresses) {
   }
   return result;
 }
-function parameterMapFeedback(message,tone='') {
-  $('parameterMapStatus').textContent = message;
-  $('parameterMapStatus').dataset.tone = tone;
+function parameterMapFeedback(message,tone='',compare=false) {
+  const status = $(compare ? 'parameterTransferStatus' : 'parameterMapStatus');
+  status.textContent = message;
+  status.dataset.tone = tone;
 }
 function updateParameterMapControls() {
   const active = Boolean(parameterMapJob);
@@ -1986,6 +2032,7 @@ function updateParameterMapControls() {
   const available = Boolean(parameterMap);
   $('readParameterMap').disabled = !connected || active || commandBusy || Boolean(parameterGroupScan);
   $('stopParameterMap').disabled = !active;
+  $('stopParameterMap').hidden = !active;
   $('importParameterMap').disabled = active || commandBusy;
   $('saveParameterMap').disabled = !available;
   $('saveReadableMap').disabled = $('saveWordMap').disabled = !available;
@@ -1993,14 +2040,13 @@ function updateParameterMapControls() {
   $('restoreParameterMap').disabled = !parameterMapComparison?.changes.length || parameterMapComparison.reasons.length>0 ||
     parameterMapComparison.session!==session || !canWriteParameters();
   $('savePartialMap').disabled = !partialParameterMap;
+  $('savePartialMap').hidden = !partialParameterMap;
+  $('parameterExport').disabled = !available && !partialParameterMap;
   $('restoreMode').disabled = $('parameterMapVariant').disabled = active || commandBusy;
   if (parameterMap!==describedParameterMap) {
     describedParameterMap = parameterMap;
     renderParameterMapPreview();
-    const words = parameterWordIndex(parameterMap);
-    const writable = parameterMap.parameters.filter(({address,word})=>mapRestoreInput(address,word,id=>words.get(id))!==undefined).length;
-    $('parameterMapInfo').textContent = (parameterMap.origin==='offline'?'Офлайн-карта · ':'Карта ПЧ · ')+'у карті: '+parameterMap.parameters.length+' · мають підтверджений формат запису: '+writable+
-      ' · ПЗ (слово 0.51): '+(parameterMap.firmware ?? '—')+' · виконання: '+(parameterMap.variant ? parameterMap.variant+' В' : 'не вказано')+(parameterMap.complete ? '' : ' · неповне зчитування');
+    describeParameterMap();
   }
 }
 function startParameterMapRead(compare=false) {
@@ -2010,7 +2056,7 @@ function startParameterMapRead(compare=false) {
   const full=compare && $('restoreMode').value==='full';
   const entries = compare && !full ? parameterMap.parameters :
     Array.from({length:1530},(_,i)=>({address:41001+Math.floor(i/255)*1000+i%255})).filter(({address})=>mapAddressAllowed(address));
-  if (!entries.length) return parameterMapFeedback('У карті немає підтримуваних параметрів для відновлення.','bad');
+  if (!entries.length) return parameterMapFeedback('У карті немає підтримуваних параметрів для відновлення.','bad',compare);
   const entryAddresses = new Set(entries.map(item=>item.address));
   const dependencies = new Set();
   if (compare) for (const {address} of entries) {
@@ -2024,7 +2070,9 @@ function startParameterMapRead(compare=false) {
     blocks:[{first:firmwareAddress,count:1},...[...dependencies].map(first=>({first,count:1,context:true})),...mapReadBlocks([...entryAddresses])],
     slave:Number($('address').value),variant:Number($('parameterMapVariant').value) || null,createdAt:new Date().toISOString()
   };
-  parameterMapFeedback(compare ? 'Порівняння карти з ПЧ…' : 'Зчитування карти з ПЧ…');
+  $('stopParameterMap').textContent = compare ? 'Зупинити порівняння' : 'Зупинити зчитування';
+  showParameterProgress(compare ? 'Порівняння' : 'Зчитування',0,entries.length);
+  parameterMapFeedback(compare ? 'Порівняння карти з ПЧ…' : 'Зчитування карти з ПЧ…','',compare);
   updateParameterMapControls();
   wakePoll?.();
 }
@@ -2066,15 +2114,15 @@ async function readParameterMapStep(current,transport) {
       job.done+=count;
     }
   }
+  showParameterProgress(job.compare ? 'Порівняння' : 'Зчитування',job.done,job.entries.length);
   if (!job.blocks.length) finishParameterMapJob(job,false);
-  else parameterMapFeedback((job.compare ? 'Порівняно ' : 'Перевірено ') + job.done+' із '+job.entries.length+' регістрів…');
 }
 function finishParameterMapJob(job,cancelled) {
   parameterMapJob = null;
   if (job.compare) {
     if (cancelled) {
       updateParameterMapControls();
-      return parameterMapFeedback('Порівняння зупинено.');
+      return parameterMapFeedback('Порівняння зупинено.','',true);
     }
     return finishParameterMapComparison(job);
   }
@@ -2093,13 +2141,14 @@ function finishParameterMapJob(job,cancelled) {
     }
     parameterMapFeedback('Зчитано: '+job.words.size+' · відсутні регістри: '+job.unavailable+
       ' · не зчитано: '+captured.unread+(job.firmware===null ? ' · версію ПЗ не визначено' : '')+
-      (captured.complete ? '.' : '. Часткову карту можна скачати окремо.'),
+      (captured.complete ? '.' : '. Часткова карта доступна в меню «Експорт».'),
       captured.complete && job.firmware!==null ? 'good' : 'bad');
   } else parameterMapFeedback('Карту не зчитано. Перевір зв’язок із ПЧ.','bad');
   updateParameterMapControls();
 }
 function clearParameterMapComparison() {
   parameterMapComparison = null;
+  parameterMapFeedback('','',true);
   $('parameterCompatibility').textContent = '';
   $('parameterMapDiffList').replaceChildren();
   $('restoreSelection').replaceChildren();
@@ -2196,7 +2245,7 @@ function finishParameterMapComparison(job) {
     list.append(item);
   }
   $('parameterCompatibility').textContent = [...reasons,...warnings].join('. ');
-  parameterMapFeedback(detail,reasons.length ? 'bad' : 'good');
+  parameterMapFeedback(detail,reasons.length ? 'bad' : 'good',true);
   updateParameterMapControls();
 }
 function reviewParameterMapRestore() {
@@ -2205,7 +2254,7 @@ function reviewParameterMapRestore() {
   let changes=compare.changes;
   if(!compare.full){
     const selected=new Set([...$('restoreSelection').querySelectorAll('input:checked')].map(box=>Number(box.value)));
-    if(!selected.size) return parameterMapFeedback('Вибери параметри для перенесення.','bad');
+    if(!selected.size) return parameterMapFeedback('Вибери параметри для перенесення.','bad',true);
     try {
       const omitted=changes.filter(s=>!selected.has(s.address));
       for(const step of changes.filter(s=>selected.has(s.address))){
@@ -2218,7 +2267,7 @@ function reviewParameterMapRestore() {
         const port=plcPortContext(parameterCatalog.get(step.address),id=>compare.savedWords.get(id));
         if(port && !step.guards.some(([id,word])=>id===port.base && word===port.fn)) throw Error('Цільова функція ПЛК відрізняється.');
       }
-    } catch(error){return parameterMapFeedback(error.message,'bad');}
+    } catch(error){return parameterMapFeedback(error.message,'bad',true);}
   }
   const reminder = 'Звір шильдики ПЧ та двигуна перед підтвердженням запису.';
   confirmParameterWrites(changes,true,[compare.detail,...compare.warnings,reminder].join(' '),compare);
@@ -2424,13 +2473,24 @@ function downloadParameterMap(format,map=parameterMap) {
   link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function describeParameterMap() {
+  if (parameterMap) {
+    const words = parameterWordIndex(parameterMap);
+    const writable = parameterMap.parameters.filter(({address,word})=>mapRestoreInput(address,word,id=>words.get(id))!==undefined).length;
+    const description = (parameterMap.origin==='offline'?'Офлайн-карта · ':'Карта ПЧ · ')+'у карті: '+parameterMap.parameters.length+' · мають підтверджений формат запису: '+writable+
+      ' · ПЗ (слово 0.51): '+(parameterMap.firmware ?? '—')+' · виконання: '+(parameterMap.variant ? parameterMap.variant+' В' : 'не вказано')+(parameterMap.complete ? '' : ' · неповне зчитування');
+    $('parameterMapInfo').textContent = $('parameterTransferSource').textContent = description;
+    return;
+  }
+  $('parameterMapInfo').textContent = 'Зчитай карту з ПЧ або відкрий збережений JSON.';
+  $('parameterTransferSource').textContent = 'Спочатку відкрий або зчитай карту у вкладці «Карта параметрування».';
+}
 function initParameterMap() {
-  $('parameterMapInfo').textContent = 'JSON – резервна копія. Word – звіт за групами. CSV – таблиця для Excel.';
+  describeParameterMap();
   $('restoreMode').addEventListener('change',()=>{clearParameterMapComparison();updateParameterMapControls();});
   $('readParameterMap').addEventListener('click',()=>startParameterMapRead());
   $('compareParameterMap').addEventListener('click',()=>startParameterMapRead(true));
   $('restoreParameterMap').addEventListener('click',reviewParameterMapRestore);
-  $('savePartialMap').addEventListener('click',()=>downloadParameterMap('json',partialParameterMap));
   $('parameterMapVariant').addEventListener('change',()=>{
     if(session) session.device.variant=Number($('parameterMapVariant').value) || null;
     clearParameterMapComparison();
@@ -2439,9 +2499,13 @@ function initParameterMap() {
   $('stopParameterMap').addEventListener('click',()=>{
     if (parameterMapJob) finishParameterMapJob(parameterMapJob,true);
   });
-  $('saveParameterMap').addEventListener('click',()=>downloadParameterMap('json'));
-  $('saveReadableMap').addEventListener('click',()=>downloadParameterMap('csv'));
-  $('saveWordMap').addEventListener('click',()=>downloadParameterMap('docx'));
+  for (const [id,format] of [['saveParameterMap','json'],['saveWordMap','docx'],['saveReadableMap','csv'],['savePartialMap','json']]) {
+    $(id).addEventListener('click',()=>{
+      downloadParameterMap(format,id==='savePartialMap' ? partialParameterMap : parameterMap);
+      $('parameterExports').hidePopover();
+      $('parameterExport').focus();
+    });
+  }
   $('parameterMapPreview').addEventListener('toggle',renderParameterMapPreview);
   const fileInput = $('parameterMapFile');
   $('importParameterMap').addEventListener('click',()=>fileInput.click());
@@ -2461,6 +2525,29 @@ function initParameterMap() {
       parameterMapFeedback('Не вдалося відкрити карту. '+error.message,'bad');
     }
   };
+}
+
+function initParameterTabs() {
+  const tabs = [...$('driveParameters').querySelectorAll('[role="tab"]')];
+  const activate = active => {
+    for (const tab of tabs) {
+      const selected = tab===active;
+      tab.setAttribute('aria-selected',String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      $(tab.getAttribute('aria-controls')).hidden = !selected;
+    }
+  };
+  tabs.forEach((tab,index)=>{
+    tab.addEventListener('click',()=>activate(tab));
+    tab.addEventListener('keydown',event=>{
+      const next = {ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,
+        Home:0,End:tabs.length-1}[event.key];
+      if (next===undefined) return;
+      event.preventDefault();
+      activate(tabs[next]);
+      tabs[next].focus();
+    });
+  });
 }
 
 const resize = new ResizeObserver(() => requestPlots());
@@ -2881,7 +2968,7 @@ function showLastControlBlock(log) {
   const text=event ? 'Останнє блокування керування · '+clock(log.at(event.mono),true)+' · '+event.message : '';
   if ($('diagnosticControl').textContent!==text) $('diagnosticControl').textContent=text;
 }
-function updateDiagnostics() {
+function updateDiagnostics(force=false) {
   const log=diagnostics;
   showLastControlBlock(log);
   $('diagnosticSave').disabled=!log;
@@ -2902,7 +2989,7 @@ function updateDiagnostics() {
     ' · отримано '+(summary?.valid ?? 0)+'/'+(summary?.scheduled ?? 0)+' · останній успішний обмін '+stamp+
     ' · транзакцій успішно '+log.counters.ok+' · помилок '+errors;
   if (!$('diagnosticsPanel').open) return;
-  if (log.nextDetailUpdate>log.now() && !log.closed) return;
+  if (!force && log.nextDetailUpdate>log.now() && !log.closed) return;
   log.nextDetailUpdate=log.now()+500;
   const stats=durationStats(log.transactions.values());
   $('diagnosticStats').textContent=(stats ? 'Транзакції, мс · мін '+numberText(Math.round(stats.min))+' · сер '+Math.round(stats.mean)+
@@ -2915,7 +3002,9 @@ function updateDiagnostics() {
     ' '+(e.result || e.reason || '')+(e.tabWasHidden ? ' · вкладку було приховано' : '')+
     (e.exceptionCode ? ' ('+e.exceptionCode+')' : '')).join('\n');
 }
-$('diagnosticsPanel').addEventListener('toggle',updateDiagnostics);
+$('diagnosticsPanel').addEventListener('toggle',event=>{
+  if (event.currentTarget.open) updateDiagnostics(true);
+});
 $('diagnosticFrames').addEventListener('change',()=>{if(diagnostics) diagnostics.detail=$('diagnosticFrames').checked;});
 $('diagnosticRetry').addEventListener('click',()=>{
   if (!session?.diagnostics) return;
@@ -3195,7 +3284,7 @@ $('startConfirmForm').addEventListener('submit',event=>{
     commandFeedback('Пуск скасовано: умови керування змінилися. Перевір стан ПЧ і повтори дію.','bad');
     return;
   }
-  enqueueOperatorCommand('start',undefined,confirmation.clickedAt);
+  enqueueOperatorCommand('start',confirmation.value,confirmation.clickedAt);
 });
 $('stopDrive').addEventListener('click',() => requestCommand('stop'));
 $('resetFault').addEventListener('click',() => requestCommand('reset'));

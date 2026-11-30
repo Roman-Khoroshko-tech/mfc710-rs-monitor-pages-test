@@ -32,18 +32,6 @@
       <small id="last" class="last">Останнє оновлення –</small>
     </div>
     <div id="detail" class="notice muted readout-slot"></div>
-    <details id="diagnosticsPanel">
-      <summary>Діагностика RS-485</summary>
-      <p id="diagnosticHealth" class="hint readout-slot">Очікування сеансу RS-485.</p>
-      <p id="diagnosticStats" class="hint readout-slot"></p>
-      <p id="diagnosticControl" class="hint readout-slot" aria-label="Останнє блокування керування"></p>
-      <div class="row">
-        <label><input id="diagnosticFrames" type="checkbox"> Записувати байти TX/RX</label>
-        <button type="button" id="diagnosticRetry" disabled>Повторно перевірити адреси</button>
-        <button type="button" id="diagnosticSave" disabled>Зберегти діагностику JSON</button>
-      </div>
-      <pre id="diagnosticLog" aria-label="Останні події"></pre>
-    </details>
   </section>
   <details class="panel rs-guide">
     <summary>Налаштування MFC710 для керування через RS</summary>
@@ -82,10 +70,12 @@
           <label>
             <select id="pollMode" aria-label="Режим оновлення"><option value="auto">Автоматично</option><option value="manual">Вручну</option></select>
           </label>
-          <label id="manualPoll">Інтервал, мс
+          <div id="manualPoll">
+            <label for="autoPeriod">Інтервал, мс</label>
+            <input id="autoPeriod" type="text" value="Авто" aria-describedby="pollMinimum" disabled>
             <input id="period" type="number" value="500" step="1" aria-describedby="pollMinimum"
-              inputmode="numeric" disabled>
-          </label>
+              inputmode="numeric" hidden disabled>
+          </div>
         </div>
         <small id="pollMinimum" class="hint"></small>
         <output id="pollActual" class="hint">Фактичний інтервал – —</output>
@@ -99,7 +89,7 @@
       <h2 id="controlsTitle">Керування ПЧ</h2>
       <label class="row arm-toggle"><input id="arm" type="checkbox" disabled> Дозволити команди з браузера</label>
       <form id="frequencyForm" class="row">
-        <label><span>Завдання, <span id="driveUnit">Гц</span></span><input id="frequency" type="number" required min="0" max="500" step="0.1" placeholder="0,0" disabled></label>
+        <label><span>Завдання, <span id="driveUnit">Гц</span></span><input id="frequency" type="number" required min="0" max="500" step="0.1" placeholder="—" disabled></label>
         <label>Напрямок <select id="direction" disabled><option value="1">Вправо</option><option value="-1">Вліво</option></select></label>
         <button id="setFrequency" type="submit" disabled>Передати завдання</button>
       </form>
@@ -107,9 +97,12 @@
         <button id="startDrive" class="primary" type="button" aria-haspopup="dialog" aria-controls="startConfirmDialog" disabled><span aria-hidden="true">▶</span> Пуск</button>
         <button id="stopDrive" class="danger" type="button" disabled><span aria-hidden="true">■</span> Стоп</button>
       </div>
-      <p id="stopContext" class="hint readout-slot"></p>
-      <div class="muted command-note"><output id="rsReference"></output><div id="commandContext" class="readout-slot"></div></div>
-      <p id="commandResult" class="feedback readout-slot" role="status"></p>
+      <div class="operator-readouts">
+        <output id="rsReference" class="readout-slot"></output>
+        <p id="stopContext" class="readout-slot"></p>
+        <p id="commandContext" class="readout-slot"></p>
+        <p id="commandResult" class="feedback readout-slot" role="status"></p>
+      </div>
       <section aria-labelledby="stateTitle">
         <h3 id="stateTitle">Стан перетворювача частоти</h3>
         <div id="flags" class="row" aria-label="Стани ПЧ"></div>
@@ -118,11 +111,11 @@
         <p id="modeWord" class="hint readout-slot"></p>
         <div class="event-list">
           <div id="faultRow" class="event-row" data-kind="fault">
-            <div><strong><span aria-hidden="true">⨯</span> Аварія</strong><output id="faultDescription" class="readout-slot">Немає даних</output></div>
+            <div><strong><span class="event-icon" aria-hidden="true">⨯</span><span>Аварія</span></strong><output id="faultDescription" class="readout-slot">Немає даних</output></div>
             <button id="resetFault" type="button" disabled>Скинути</button>
           </div>
           <div id="warningRow" class="event-row" data-kind="warning">
-            <div><strong><span aria-hidden="true">△</span> Попередження</strong><output id="warningDescription" class="readout-slot">Немає даних</output></div>
+            <div><strong><span class="event-icon" aria-hidden="true">△</span><abbr title="Попередження">Поперед.</abbr></strong><output id="warningDescription" class="readout-slot">Немає даних</output></div>
           </div>
         </div>
       </section>
@@ -153,52 +146,76 @@
       </section>
     </aside>
   </div>
-  <details id="driveParameters" class="panel drive-parameters">
+  <details id="driveParameters" class="panel section-disclosure drive-parameters">
     <summary>Параметри ПЧ</summary>
-    <form class="parameter-tools" id="parameterLookup">
-      <label for="parameterNumber">Точний номер параметра</label>
-      <input id="parameterNumber" type="text" autocomplete="off" placeholder="Наприклад 2.110"
-        pattern="[0-6][.][0-9]{1,3}" aria-describedby="parameterLookupHint" required>
-      <button type="submit">Знайти параметр</button>
-      <small id="parameterLookupHint">Номери від 0.1 до 6.255. Можна запитати параметр поза списком.</small>
-    </form>
-    <p class="hint">Запис потребує зупинки ПЧ, зняття команди пуску й увімкнення «Дозволити команди з браузера». Параметри без підтвердженого формату запису доступні для читання.</p>
+    <div class="parameter-tabs" role="tablist" aria-label="Параметрування ПЧ">
+      <button id="parametersTab" type="button" role="tab" aria-selected="true" aria-controls="parametersPane">Параметри</button>
+      <button id="parameterMapTab" type="button" role="tab" aria-selected="false" aria-controls="parameterMapPane" tabindex="-1">Карта параметрування</button>
+      <button id="parameterTransferTab" type="button" role="tab" aria-selected="false" aria-controls="parameterTransferPane" tabindex="-1">Перенесення параметрів</button>
+    </div>
+    <div class="parameter-operation">
+      <div id="parameterProgress">
+        <label for="parameterProgressBar" id="parameterProgressText"></label>
+        <progress id="parameterProgressBar" max="1" value="0"></progress>
+      </div>
+      <div class="parameter-stop">
+        <button id="stopParameterScan" type="button" hidden disabled>Зупинити перевірку групи</button>
+        <button id="stopParameterMap" type="button" hidden disabled>Зупинити зчитування</button>
+        <button id="cancelParameterBatch" type="button" hidden disabled>Зупинити запис</button>
+      </div>
+    </div>
     <p id="parameterStatus" class="feedback readout-slot" role="status"></p>
     <details id="parameterOutcomePanel"><summary>Результат останнього плану запису</summary><ol id="parameterOutcome"><li>Ще немає результату запису.</li></ol></details>
-    <p id="parameterScanStatus" class="feedback readout-slot" role="status"></p>
-    <div class="row parameter-tools">
-      <button id="stopParameterScan" type="button" disabled>Зупинити перевірку групи</button>
-      <button id="writeAllParameters" class="primary" type="button" disabled>Записати всі параметри</button>
-      <button id="cancelParameterBatch" type="button" disabled>Зупинити запис</button>
-      <small id="parameterDraftCount" class="hint"></small>
-    </div>
-    <details class="parameter-group">
-      <summary>Карта параметрування</summary>
+    <section id="parametersPane" role="tabpanel" aria-labelledby="parametersTab">
+      <form class="parameter-tools" id="parameterLookup">
+        <label for="parameterNumber">Точний номер параметра</label>
+        <input id="parameterNumber" type="text" autocomplete="off" placeholder="Наприклад 2.110"
+          pattern="[0-6][.][0-9]{1,3}" aria-describedby="parameterLookupHint" required>
+        <button type="submit">Знайти параметр</button>
+        <small id="parameterLookupHint">Номери від 0.1 до 6.255. Можна запитати параметр поза списком.</small>
+      </form>
+      <p class="hint">Запис потребує зупинки ПЧ, зняття команди пуску й увімкнення «Дозволити команди з браузера». Параметри без підтвердженого формату запису доступні для читання.</p>
       <div class="row parameter-tools">
-        <button id="readParameterMap" type="button">Зчитати карту з ПЧ</button>
-        <button id="stopParameterMap" type="button" disabled>Зупинити зчитування</button>
-        <button id="importParameterMap" type="button">Відкрити карту JSON</button>
+        <button id="writeAllParameters" class="primary" type="button" disabled>Записати зміни</button>
+        <small id="parameterDraftCount" class="hint"></small>
+      </div>
+      <p id="parameterScanStatus" class="feedback readout-slot" role="status"></p>
+      <div id="parameterGroups" class="parameter-groups"></div>
+    </section>
+    <section id="parameterMapPane" role="tabpanel" aria-labelledby="parameterMapTab" hidden>
+      <div class="row parameter-tools">
+        <button id="readParameterMap" class="primary" type="button">Зчитати карту з ПЧ</button>
+        <button id="importParameterMap" type="button">Відкрити JSON</button>
         <input id="parameterMapFile" type="file" accept=".json,application/json" hidden>
-      </div>
-      <div class="row parameter-tools">
-        <button id="saveParameterMap" type="button" disabled>Скачати JSON</button>
-        <button id="saveWordMap" type="button" disabled>Скачати звіт Word</button>
-        <button id="saveReadableMap" type="button" disabled>Скачати CSV для Excel</button>
-        <button id="compareParameterMap" type="button" disabled>Порівняти з ПЧ</button>
-        <label>Режим перенесення <select id="restoreMode"><option value="selective">Вибіркове перенесення</option><option value="full">Відновлення сумісної резервної копії</option></select></label>
-        <button id="restoreParameterMap" type="button" disabled>Переглянути план запису</button>
-        <button id="savePartialMap" type="button" disabled>Скачати часткову карту JSON</button>
-      </div>
-      <div class="row parameter-tools">
-        <label>Виконання підключеного ПЧ за шильдиком
-          <select id="parameterMapVariant"><option value="">Не вказано</option><option value="400">400 В</option><option value="500">500 В</option><option value="690">690 В</option></select>
-        </label>
+        <button id="parameterExport" type="button" popovertarget="parameterExports" disabled>Експорт <span aria-hidden="true">▾</span></button>
+        <div id="parameterExports" popover aria-label="Формати експорту" role="group">
+          <button id="saveParameterMap" type="button" disabled>Резервна копія JSON</button>
+          <button id="saveWordMap" type="button" disabled>Звіт Word</button>
+          <button id="saveReadableMap" type="button" disabled>Таблиця CSV</button>
+          <button id="savePartialMap" type="button" hidden disabled>Часткова карта JSON</button>
+        </div>
       </div>
       <p id="parameterMapInfo" class="hint readout-slot"></p>
       <details id="parameterMapPreview">
         <summary>Переглянути карту</summary>
         <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Слово</th><th>Значення</th><th>Стан</th><th>Початкове слово</th></tr></thead><tbody id="parameterMapPreviewRows"><tr><td colspan="6">Відкрий або зчитай карту.</td></tr></tbody></table></div>
       </details>
+      <p id="parameterMapStatus" class="feedback readout-slot" role="status"></p>
+    </section>
+    <section id="parameterTransferPane" role="tabpanel" aria-labelledby="parameterTransferTab" hidden>
+      <div class="row parameter-tools transfer-options">
+        <label>Виконання підключеного ПЧ за шильдиком
+          <select id="parameterMapVariant"><option value="">Не вказано</option><option value="400">400 В</option><option value="500">500 В</option><option value="690">690 В</option></select>
+        </label>
+        <label>Режим перенесення
+          <select id="restoreMode"><option value="selective">Вибіркове перенесення</option><option value="full">Відновлення сумісної резервної копії</option></select>
+        </label>
+      </div>
+      <div class="row parameter-tools">
+        <button id="compareParameterMap" type="button" disabled>Порівняти карту з ПЧ</button>
+        <button id="restoreParameterMap" class="primary" type="button" disabled>Переглянути план запису</button>
+      </div>
+      <p id="parameterTransferSource" class="hint readout-slot"></p>
       <p id="parameterCompatibility" class="hint readout-slot"></p>
       <details id="parameterMapDifferences">
         <summary>Відмінності параметрів і вибір для перенесення</summary>
@@ -207,11 +224,10 @@
           <div id="restoreSelection" class="parameter-tools"></div>
         </div>
       </details>
-      <p id="parameterMapStatus" class="feedback readout-slot" role="status"></p>
-    </details>
-    <div id="parameterGroups" class="parameter-groups"></div>
+      <p id="parameterTransferStatus" class="feedback readout-slot" role="status"></p>
+    </section>
   </details>
-  <details id="mapComparison" class="panel drive-parameters">
+  <details id="mapComparison" class="panel section-disclosure drive-parameters">
     <summary>Порівняння двох карт MFC710</summary>
     <div class="row compare-source">
       <button type="button" id="chooseCompareA" aria-describedby="compareSourceA">Відкрити карту A</button>
@@ -234,18 +250,32 @@
     <p id="compareCompatibility" class="hint readout-slot"></p>
     <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Одиниця</th><th>A</th><th>B</th><th>Сирі слова</th><th>Семантичне порівняння</th></tr></thead><tbody id="compareRows"></tbody></table></div>
   </details>
-  <details id="forcePanel" class="panel commands" style="margin-top:14px">
-    <summary>Примусове керування RS</summary>
-    <div class="row">
-      <label class="row"><input id="forceStart" type="checkbox" disabled> Пуск / стоп</label>
-      <label class="row"><input id="forceSpeed" type="checkbox" disabled> Частота / швидкість</label>
-      <label class="row"><input id="forcePid" type="checkbox" disabled> Задатчик ПІД</label>
-      <button id="applyForce" type="button" disabled>Застосувати</button>
+  <details id="forcePanel" class="panel section-disclosure commands full-rs">
+    <summary>Повне керування RS</summary>
+    <div class="full-rs-content">
+      <div class="row">
+        <label class="row"><input id="forceStart" type="checkbox" disabled> Пуск / стоп</label>
+        <label class="row"><input id="forceSpeed" type="checkbox" disabled> Частота / швидкість</label>
+        <label class="row"><input id="forcePid" type="checkbox" disabled> Задатчик ПІД</label>
+        <button id="applyForce" type="button" disabled>Застосувати</button>
+      </div>
+      <p id="forceState" class="hint readout-slot"></p>
+      <p class="hint">Тестове заміщення DI ігнорує фізичні сигнали. Режим доступний лише за активного блокування RS та зупиненого привода. Для запуску спочатку поверни фізичні входи, потім зніми RS-блокування.</p>
+      <div id="forceInputs" class="row"></div>
+      <div class="row"><button id="applyInputs" type="button" disabled>Імітувати DI</button><button id="restoreInputs" type="button" disabled>Повернути фізичні DI</button></div>
     </div>
-    <p id="forceState" class="hint readout-slot"></p>
-    <p class="hint">Тестове заміщення DI ігнорує фізичні сигнали. Режим доступний лише за активного блокування RS та зупиненого привода. Для запуску спочатку поверни фізичні входи, потім зніми RS-блокування.</p>
-    <div id="forceInputs" class="row"></div>
-    <div class="row"><button id="applyInputs" type="button" disabled>Імітувати DI</button><button id="restoreInputs" type="button" disabled>Повернути фізичні DI</button></div>
+  </details>
+  <details id="diagnosticsPanel" class="panel section-disclosure">
+    <summary>Діагностика RS-485</summary>
+    <p id="diagnosticHealth" class="hint readout-slot">Очікування сеансу RS-485.</p>
+    <p id="diagnosticStats" class="hint readout-slot"></p>
+    <p id="diagnosticControl" class="hint readout-slot" aria-label="Останнє блокування керування"></p>
+    <div class="row">
+      <label><input id="diagnosticFrames" type="checkbox"> Записувати байти TX/RX</label>
+      <button type="button" id="diagnosticRetry" disabled>Повторно перевірити адреси</button>
+      <button type="button" id="diagnosticSave" disabled>Зберегти діагностику JSON</button>
+    </div>
+    <pre id="diagnosticLog" aria-label="Останні події"></pre>
   </details>
 </main>
 <dialog id="motorFormatDialog" aria-labelledby="motorFormatTitle" aria-describedby="motorFormatInfo">
@@ -258,7 +288,7 @@
     <label>Номінал самого перетворювача в тих самих одиницях
       <input id="motorFormatRated" type="text" inputmode="decimal" required>
     </label>
-    <p id="motorFormatError" class="feedback" role="status"></p>
+    <p id="motorFormatError" class="feedback readout-slot" role="status"></p>
     <div class="row">
       <button formnovalidate autofocus>Скасувати</button>
       <button id="confirmMotorFormat" class="primary">Підтвердити масштаб</button>
@@ -285,13 +315,14 @@
   <p>Монітор перевіряє дозвіл RS і активні джерела за станом ПЧ. Пуск і стоп змінюють біт 15 регістра 2000, скидання формує імпульс бітом 1. Блокування використовує біти 12–14. У 2001 записується завдання зі знаком: Гц для U/f, об/хв для векторного режиму. Зміна напрямку доступна після зупинки. Задатчик ПІД записується в 2002. Перемикання A/B записує 0 або 1 лише в RS-точку, вже призначену параметром 2.1. Підтвердження запису звіряється окремим читанням.</p>
   <p>Кнопка «Стоп» передає штатну команду RS. Для аварійної зупинки використовуй штатний контур шафи. Перед стендовою перевіркою узгодь реакцію ПЧ на втрату RS за 3.60/3.61. Скидання аварії виконуй після усунення причини й зняття команди пуску.</p>
   <h3>Карта параметрування</h3>
-  <p>JSON містить зчитані слова груп 1–6 і версію ПЗ. Word містить звіт за групами, CSV – таблицю для Excel. Після відкриття JSON порівняй карту з підключеним ПЧ й переглянь список змін. Записуються лише відмінні параметри з підтримуваним форматом запису. Звіт про зчитування відокремлює відсутні регістри від помилок обміну.</p>
+  <p>JSON містить зчитані слова груп 1–6 і версію ПЗ. Word містить звіт за групами, CSV – таблицю для Excel. Зчитуй і відкривай файли у вкладці «Карта параметрування», а зберігай через меню «Експорт». У вкладці «Перенесення параметрів» укажи виконання ПЧ за шильдиком, порівняй карту з підключеним ПЧ й переглянь план запису. Записуються лише відмінні параметри з підтримуваним форматом запису. Звіт про зчитування відокремлює відсутні регістри від помилок обміну.</p>
+  <p>Розгорни «Діагностика RS-485» під розділом «Повне керування RS», щоб переглянути стан обміну та журнал.</p>
   <h3>Регістр та шкала</h3>
   <p>У налаштуваннях сигналу вимкни «Автомасштаб», щоб зафіксувати межі графіка. «Окрема вісь Y зліва» показує поділки кольором відповідної кривої. Для PCH з визначеним форматом застосовується масштаб з додатка A. Для програмованих точок і копій сигналів зі змінним форматом можна вручну задати множник і одиницю.</p>
   <p>Адреси в кадрі FC03 беруться з карти MFC710. Приклади 2006, 1151 і 40004 передаються як числові адреси, без віднімання 1 або 40001. Якщо ПЧ відповідає винятком, його код і адресу видно під статусом. Стани готовності, роботи, аварії й попередження беруться з PCH.061–063 та PCH.065. Коди подій читаються з PCH.206 і PCH.207, описи – за таблицею 6.1.</p>
   <p>У «Налаштуваннях шкали» кожного сигналу межі задають видимий діапазон, а множник перераховує покази. Для сирих слів вихідної частоти та уставки за замовчуванням використовується 0,1 Гц за відлік (500 → 50 Гц). Якщо показ OP‑11 відрізняється, зміни множник. Якщо для параметра задано множник групи 0, він замінює автоматичний множник сигналу.</p>
   <p>Для групи 0 додаток C визначає фізичні одиниці, а формат сирого слова для цих регістрів не уточнений. Множник і знак можна задати вручну після звірки. Після зміни формату історія сеансу очищується, щоб не змішувати шкали. У демо фізичні одиниці задає модель симуляції.</p>
-  <p>Автоматичний інтервал фіксований для поточного набору сигналів та швидкості RS‑485. Розрахунок враховує блоки регістрів і запас на відповідь ПЧ. Тайм-аути, запис команд і зчитування параметрів можуть затримати оновлення. Якщо значення не отримано, на графіку буде розрив. Історія в пам’яті обмежена 12 000 циклами.</p>
+  <p>У полі «Інтервал» автоматичний режим показує «Авто». При поверненні до ручного режиму відновлюється задане вручну значення. Автоматичний інтервал фіксований для поточного набору сигналів та швидкості RS‑485. Розрахунок враховує блоки регістрів і запас на відповідь ПЧ. Тайм-аути, запис команд і зчитування параметрів можуть затримати оновлення. Якщо значення не отримано, на графіку буде розрив. Історія в пам’яті обмежена 12 000 циклами.</p>
   <p>Кнопка «Завантажити CSV» зберігає виміри з трендів. «Відкрити CSV / діагностику» показує збережений графік. У діагностичному JSON доступні час отримання кожного блока та причини пропусків. Після натискання «Пауза» та під час перегляду CSV колесо миші змінює масштаб часу. Перетягування графіка або повзунок переміщує вікно за часом. Поле «Вікно» задає тривалість видимого відрізка. Під час паузи виміри продовжують записуватися.</p>
   <h3>Джерела</h3>
   <p><a href="https://twerd.pl/wp-content/uploads/2025/02/dtr-mfc710-op11-en.pdf" target="_blank" rel="noopener">Інструкція TWERD MFC710 з панеллю OP‑11, редакція 8.1 (PDF, англійською)</a>. Розділ 13 – зв’язок RS, додаток A – точки PCH, додаток B – функції ПЛК, додаток C – параметри ПЧ.</p>

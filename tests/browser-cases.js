@@ -95,10 +95,24 @@
     const drive=fakeDrive([[40060,0],[41001,27],[41003,78]]);
     const current=armDrive(drive);
     const section=parameterGroupNodes.get(1);
+    const panel=$('driveParameters');
     try {
+      panel.open=section.details.open=true;
       renderParameters(section);
-      parameterRowNodes.get(41001).formatButton.click();
-      equal($('motorFormatDialog').open,true);
+      const button=parameterRowNodes.get(41001).formatButton;
+      const caption=document.createRange();
+      caption.selectNodeContents(button);
+      const textBounds=caption.getBoundingClientRect(),buttonBounds=button.getBoundingClientRect();
+      equal(textBounds.width>0 && textBounds.left>=buttonBounds.left && textBounds.right<=buttonBounds.right &&
+        textBounds.top>=buttonBounds.top && textBounds.bottom<=buttonBounds.bottom,true);
+      button.click();
+      const dialog=$('motorFormatDialog');
+      equal(dialog.open,true);
+      const dialogBounds=dialog.getBoundingClientRect();
+      const form=$('motorFormatForm');
+      equal(dialogBounds.left>=0 && dialogBounds.right<=innerWidth && form.scrollWidth<=form.clientWidth,true);
+      const [shown,rated]=[...form.querySelectorAll('label')].map(label=>label.getBoundingClientRect());
+      equal(shown.bottom<rated.top,true);
       $('motorFormatShown').value='2,7';
       $('motorFormatRated').value='3';
       $('confirmMotorFormat').click();
@@ -122,7 +136,10 @@
       armDrive(drive);
       renderParameters(section);
       equal(parameterRowNodes.get(41001).input,undefined);
-    } finally {await stopSession();}
+    } finally {
+      section.details.open=panel.open=false;
+      await stopSession();
+    }
   });
   await test('JSON v1 · невідомі, невикористані й літеральні слова зберігаються',()=>{
     const entries=[{address:41009,word:65535},{address:46001,word:8},{address:46003,word:65414},{address:46004,word:33}];
@@ -507,15 +524,15 @@
   await test('UX-002 · геометрія під час аварії, пропуску, довгих повідомлень та зростання історії',async()=>{
     await stopSession();
     const current=newSession('demo'),signals=[...selected.values()],now=Date.now();
-    const diagnosticsPanel=$('diagnosticsPanel'),advanced=document.querySelector('.advanced-controls');
-    const parameters=$('driveParameters'),map=$('parameterMapInfo').closest('details');
-    const panels=[diagnosticsPanel,advanced,parameters,map,$('forcePanel'),$('mapComparison')];
+    const advanced=document.querySelector('.advanced-controls');
+    const panels=[advanced,$('driveParameters'),$('forcePanel'),$('mapComparison')];
     panels.forEach(panel=>{panel.open=true;});
     const geometry=()=>{
-      const controls=['disconnect','status','detail','diagnosticHealth','diagnosticStats','diagnosticLog','chartTitle','pollActual',
-        'manualPoll','liveTrendPosition','charts','frequency','commandResult','stateTitle','faultRow','warningRow','switchChannel',
+      const controls=['disconnect','status','last','detail','diagnosticsPanel','chartTitle','pollActual',
+        'manualPoll','liveTrendPosition','charts','frequency','setFrequency','startDrive','stopDrive','rsReference',
+        'commandResult','stateTitle','faultRow','faultDescription','resetFault','warningRow','warningDescription','switchChannel',
         'inputsTitle','analogInputs','analogOutputs','retention','forcePanel','forceState','driveParameters','parameterScanStatus',
-        'stopParameterScan','stopParameterMap','savePartialMap','parameterMapPreview','mapComparison','chooseCompareB','compareSummary'];
+        'parameterProgress','parameterGroups','mapComparison','chooseCompareB','compareSummary'];
       const nodes=[...controls.map($),...document.querySelectorAll('.signal-reading'),document.querySelector('#charts canvas')];
       return Object.fromEntries(nodes.map((node,i)=>[node?.id || i,node ?
         [...['x','y','width','height'].map(key=>Math.round(node.getBoundingClientRect()[key]*10)/10)] : null]));
@@ -527,17 +544,38 @@
       const field=$('frequency');field.focus({preventScroll:true});field.value='23.7';
       const base=geometry();
       equal(document.body.scrollWidth<=document.documentElement.clientWidth,true);
+      const connection=document.querySelector('.connection').getBoundingClientRect();
+      equal(connection.width,document.querySelector('.rs-guide').getBoundingClientRect().width);
+      const stacked=matchMedia('(max-width: 570px)').matches;
+      equal(base.status[3]<=21 && base.detail[3]<=(stacked ? 38 : 19),true);
+      equal(stacked ? base.last[0]===base.status[0] : base.last[0]>base.status[0]+base.status[2],true);
+      for (const id of ['setFrequency','startDrive','stopDrive','resetFault','switchChannel']) {
+        equal([id,Math.min(36,base[id][3])],[id,base[id][3]]);
+      }
+      for (const id of ['faultRow','warningRow']) equal([id,Math.min(46,base[id][3])],[id,base[id][3]]);
+      equal(base.faultDescription[0],base.warningDescription[0]);
+      for (const [row,description] of [['faultRow','faultDescription'],['warningRow','warningDescription']]) {
+        const text=document.createRange();
+        text.selectNodeContents($(description));
+        const bounds=text.getBoundingClientRect();
+        const textCenter=bounds.top+bounds.height/2;
+        const rowCenter=base[row][1]+base[row][3]/2;
+        equal([row,Math.abs(textCenter-rowCenter)<2],[row,true]);
+      }
+      const stopBottom=base.stopDrive[1]+base.stopDrive[3];
+      const referenceGap=base.rsReference[1]-stopBottom,stateGap=base.stateTitle[1]-stopBottom;
+      equal(['rsReference',Math.min(12,referenceGap)],['rsReference',referenceGap]);
+      equal(['stateTitle',Math.min(130,stateGap)],['stateTitle',stateGap]);
       const words=demoWords(2,signals);
       for(const [address,word] of [[1063,1],[1065,1],[1206,5],[1207,23],[2004,0xfdff],[1134,65535],[40004,-10000]]) words.set(address,word);
       record(now+6000,words,signals);
       status('Перевірка підключення до послідовного порту','','Подробиці '.repeat(40));
+      equal($('detail').scrollHeight>$('detail').clientHeight,true);
       commandFeedback('Непідтверджений результат. '.repeat(25),'bad');
+      equal(['commandResult scroll',$('commandResult').scrollHeight>$('commandResult').clientHeight],['commandResult scroll',true]);
       parameterFeedback('Результат '.repeat(30),'bad');
       groupScanFeedback('Результат перевірки '.repeat(30),'bad');
       parameterMapFeedback('Результат зчитування '.repeat(30),'bad');
-      $('diagnosticHealth').textContent='Стан зв’язку '.repeat(30);
-      $('diagnosticStats').textContent='Статистика '.repeat(30);
-      $('diagnosticLog').textContent='TX @2006\n'.repeat(30);
       paintPlots();
       const changed=geometry();
       for (const id of Object.keys(base)) equal([id,changed[id]],[id,base[id]]);
@@ -571,6 +609,12 @@
       $('parameterNumber').focus({preventScroll:true});
       equal(section.pendingScanPage,undefined);
       equal(parameterRowNodes.get(42011).input.value,'12,3');
+      const stop=$('stopParameterScan');
+      equal(stop.hidden,true);
+      startParameterGroupScan(section);
+      equal([stop.hidden,$('parameterProgressBar').max],[false,255]);
+      stop.click();
+      equal(stop.hidden,true);
       equal(drive.writes,[]);
     } finally {
       discoveredParameters.delete(42255);
@@ -595,10 +639,108 @@
       }
       field.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
       equal(preferredManualPeriod,draft);
+      const before=field.getBoundingClientRect().toJSON();
+      mode.value='auto';
+      mode.dispatchEvent(new Event('change'));
+      equal([field.hidden,$('autoPeriod').hidden,$('autoPeriod').value],[true,false,'Авто']);
+      equal($('autoPeriod').getBoundingClientRect().toJSON(),before);
+      mode.value='manual';
+      mode.dispatchEvent(new Event('change'));
+      equal([field.hidden,$('autoPeriod').hidden,field.valueAsNumber],[false,true,draft]);
       equal(drive.writes,[]);
     } finally {
       mode.value='auto';
       preferredManualPeriod=previousPeriod;
+      await stopSession();
+    }
+  });
+  await test('Параметрування · вкладки, прогрес і експорт часткової карти',async()=>{
+    const drive=fakeDrive([[42011,10],[42012,20]]);
+    const current=armDrive(drive);
+    const panel=$('driveParameters'),mapTab=$('parameterMapTab'),transferTab=$('parameterTransferTab');
+    const previousMap=parameterMap,previousPartial=partialParameterMap,variant=$('parameterMapVariant').value;
+    const stop=$('stopParameterMap'),partial=$('savePartialMap'),bar=$('parameterProgressBar');
+    try {
+      parameterMap=partialParameterMap=null;
+      updateParameterControls();
+      panel.open=true;
+      equal([stop.hidden,partial.hidden,$('parameterExport').disabled],[true,true,true]);
+      $('parametersTab').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));
+      equal([document.activeElement===mapTab,$('parametersPane').hidden,$('parameterMapPane').hidden],[true,true,false]);
+      const before=$('readParameterMap').getBoundingClientRect().toJSON();
+      $('readParameterMap').click();
+      equal([stop.hidden,bar.value,bar.max],[false,0,1529]);
+      equal($('readParameterMap').getBoundingClientRect().toJSON(),before);
+      await readParameterMapStep(current,drive);
+      await readParameterMapStep(current,drive);
+      equal(bar.value>0 && bar.value<bar.max,true);
+      stop.click();
+      equal([stop.hidden,partial.hidden,$('parameterExport').disabled],[true,false,false]);
+      equal($('readParameterMap').getBoundingClientRect().toJSON(),before);
+      $('parameterExport').click();
+      equal($('parameterExports').matches(':popover-open'),true);
+      const menu=$('parameterExports').getBoundingClientRect();
+      equal(menu.width>0 && menu.left>=0 && menu.right<=innerWidth,true);
+      $('parameterExports').hidePopover();
+      parameterMap=v1([{address:42011,word:11},{address:42012,word:21}]);
+      $('parameterMapVariant').value='400';
+      updateParameterControls();
+      transferTab.click();
+      equal([$('parameterMapPane').hidden,$('parameterTransferPane').hidden,$('parameterMapVariant').closest('[role=tabpanel]').id],
+        [true,false,'parameterTransferPane']);
+      $('compareParameterMap').click();
+      while (parameterMapJob) await readParameterMapStep(current,drive);
+      equal([stop.hidden,bar.value,bar.max,$('parameterProgressText').textContent],[true,2,2,'Порівняння · 100% · 2 із 2 рег.']);
+      equal($('parameterTransferStatus').textContent.length>0,true);
+      equal(drive.writes,[]);
+    } finally {
+      $('parameterExports').hidePopover();
+      $('parametersTab').click();
+      panel.open=false;
+      await stopSession();
+      parameterMap=previousMap;
+      partialParameterMap=previousPartial;
+      $('parameterMapVariant').value=variant;
+      updateParameterControls();
+    }
+  });
+  await test('Діагностика RS-485 · однакові заголовки секцій і стабільний журнал',async()=>{
+    const current=armDrive(fakeDrive());
+    const panel=$('diagnosticsPanel'),summary=panel.querySelector('summary'),log=$('diagnosticLog');
+    const panels=[$('driveParameters'),$('mapComparison'),$('forcePanel'),panel];
+    try {
+      panels.forEach(section=>{section.open=false;});
+      equal(panel.previousElementSibling===$('forcePanel'),true);
+      const bounds=panel.getBoundingClientRect();
+      const guideFontSize=getComputedStyle(document.querySelector('.rs-guide > summary')).fontSize;
+      for (const section of panels) {
+        const rect=section.getBoundingClientRect();
+        equal([section.id,rect.width,rect.height,getComputedStyle(section.querySelector('summary')).fontSize],
+          [section.id,bounds.width,bounds.height,guideFontSize]);
+      }
+      summary.focus();
+      const opened=new Promise(resolve=>panel.addEventListener('toggle',resolve,{once:true}));
+      summary.click();
+      await opened;
+      equal([panel.open,$('diagnosticSave').disabled,$('diagnosticRetry').disabled],[true,false,false]);
+      equal(log.textContent.includes('session-open'),true);
+      const before=log.getBoundingClientRect().toJSON();
+      const checkbox=$('diagnosticFrames');
+      checkbox.click();
+      equal(current.diagnostics.detail,checkbox.checked);
+      $('diagnosticRetry').click();
+      equal(current.diagnostics.retry,true);
+      log.textContent='TX @2006 '.repeat(150);
+      $('diagnosticHealth').textContent='Стан зв’язку '.repeat(50);
+      equal(log.getBoundingClientRect().toJSON(),before);
+      equal(log.scrollHeight>log.clientHeight,true);
+      summary.focus();
+      summary.click();
+      equal([panel.open,document.activeElement===summary],[false,true]);
+      equal(panel.getBoundingClientRect().height,bounds.height);
+    } finally {
+      panel.open=false;
+      $('diagnosticFrames').checked=false;
       await stopSession();
     }
   });
@@ -723,9 +865,67 @@
     } finally { await stopSession(); }
   });
 
-  await test('RS · підтвердження пуску залишає опитування активним',async()=>{
-    const drive=fakeDrive([[2004,0x3001],[2001,200]]);
+  await test('RS · після підключення збережені 50 Гц не дозволяють пуск із нульовим або порожнім полем',async()=>{
+    const drive=fakeDrive([[2004,0x3001],[2001,500],[41020,0],[1189,500]]);
     const current=armDrive(drive);
+    const field=$('frequency'),previous=field.value;
+    try {
+      for (const value of ['0','']) {
+        field.value=value;
+        $('startDrive').click();
+        if ($('startConfirmDialog').open) $('confirmDriveStart').click();
+        if (queuedCommand) await handleCommand(current,drive);
+        equal([value,drive.writes,drive.words.get(2001)],[value,[],500]);
+        equal($('commandResult').dataset.tone,'bad');
+      }
+    } finally {
+      field.value=previous;
+      await stopSession();
+    }
+  });
+
+  await test('RS · пуск звіряє введене завдання, напрямок і режим після підтвердження',async()=>{
+    const drive=fakeDrive([[2004,0x3001],[2001,500],[41020,0],[1189,500]]);
+    const current=armDrive(drive);
+    const field=$('frequency'),direction=$('direction'),previous=[field.value,direction.value];
+    try {
+      field.value='20';
+      direction.value='-1';
+      $('startDrive').click();
+      equal($('startConfirmText').textContent.includes('20 Гц, вліво'),true);
+      $('confirmDriveStart').click();
+      await handleCommand(current,drive);
+      equal(drive.writes,[]);
+      equal($('commandResult').textContent.includes('відрізняються'),true);
+
+      $('frequencyForm').requestSubmit($('setFrequency'));
+      await handleCommand(current,drive);
+      equal(drive.writes,[[2001,65336]]);
+
+      for (const [address,changed,expected] of [[2001,200,65336],[41020,2,0],[2004,0x1001,0x3001]]) {
+        $('startDrive').click();
+        $('confirmDriveStart').click();
+        drive.words.set(address,changed);
+        await handleCommand(current,drive);
+        equal(drive.writes,[[2001,65336]]);
+        equal($('commandResult').dataset.tone,'bad');
+        drive.words.set(address,expected);
+      }
+      $('startDrive').click();
+      $('confirmDriveStart').click();
+      await handleCommand(current,drive);
+      equal(drive.writes,[[2001,65336],[2000,0x8000]]);
+    } finally {
+      [field.value,direction.value]=previous;
+      await stopSession();
+    }
+  });
+
+  await test('RS · підтвердження пуску залишає опитування активним',async()=>{
+    const drive=fakeDrive([[2004,0x3001],[2001,200],[41020,0],[1189,500]]);
+    const current=armDrive(drive);
+    $('frequency').value='20';
+    $('direction').value='1';
     current.diagnostics.probe=false;
     const confirm=window.confirm;
     let nativePrompts=0;
@@ -764,8 +964,10 @@
   });
 
   await test('RS · актуальна заборона ПЧ блокує пуск після підтвердження',async()=>{
-    const drive=fakeDrive([[2004,0x3001],[2001,200]]);
+    const drive=fakeDrive([[2004,0x3001],[2001,200],[41020,0],[1189,500]]);
     const current=armDrive(drive);
+    $('frequency').value='20';
+    $('direction').value='1';
     try {
       $('startDrive').click();
       $('confirmDriveStart').click();
@@ -820,8 +1022,10 @@
   });
 
   await test('RS · прострочений пуск відхиляється без запису та повтору',async()=>{
-    const drive=fakeDrive([[2004,0x3001],[2001,200]]);
+    const drive=fakeDrive([[2004,0x3001],[2001,200],[41020,0],[1189,500]]);
     const current=armDrive(drive);
+    $('frequency').value='20';
+    $('direction').value='1';
     try {
       requestCommand('start');
       $('confirmDriveStart').click();
@@ -871,10 +1075,12 @@
 
   await test('RS · команда з черги скасовується після помилки, навіть якщо дані вже відновлено',async()=>{
     let failed=true;
-    const drive=fakeDrive([[2004,0x3001],[2001,200]],first=>{
+    const drive=fakeDrive([[2004,0x3001],[2001,200],[41020,0],[1189,500]],first=>{
       if(failed && (first===1037 || first===1061)) throw new RtuError('timeout','Макет');
     });
     const current=armDrive(drive);
+    $('frequency').value='20';
+    $('direction').value='1';
     current.diagnostics.probe=false;
     try {
       requestCommand('start');
@@ -1162,7 +1368,9 @@
       equal((await drive.read(address,1))[0],word);trace.push('rx '+address);
     };
     beginParameterWrites(steps,true);
+    equal([$('cancelParameterBatch').hidden,$('parameterProgressBar').value],[false,0]);
     await handleCommand(current,drive);
+    equal([$('cancelParameterBatch').hidden,$('parameterProgressText').textContent],[true,'Запис · 50% · 1 із 2 рег.']);
     equal(queuedCommand.kind,'stop');
     await handleCommand(current,drive);
     equal(trace,['tx 42011','rx 42011','tx 2000','rx 2000']);

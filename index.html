@@ -8,24 +8,21 @@
 <style>
 :root{color-scheme:light;--bg:#f6f8f8;--panel:#fff;--inside:#f6f8f8;--edge:#dde5e7;--text:#172b32;--muted:#65777e;--accent:#157568;--soft:#e7f2ef;--shadow:0 8px 26px #183e3310;--red:#a5303d;--red-soft:#fbebed;--amber:#80540e;--amber-soft:#fff4de;--button-text:#fff;font:14px/1.5 Inter,"Segoe UI",Arial,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}main{max-width:1650px;margin:auto;padding:20px clamp(12px,2.5vw,36px) 36px}
-header,.row,.chart-head,.signal,.health{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.chart-head{justify-content:space-between}
+header,.row,.chart-head,.signal{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.chart-head{justify-content:space-between}
 h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,3vw,31px);letter-spacing:-.035em}h2{font-size:17px}h3{font-size:15px}small,.muted{color:var(--muted)}a{color:var(--accent)}button,input,select{font:inherit;color:inherit;background:var(--inside);border:1px solid var(--edge);border-radius:7px;padding:7px 10px;min-height:36px}button{cursor:pointer;font-weight:600}button:hover:not(:disabled){border-color:var(--accent)}button:disabled{opacity:.46;cursor:default}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.primary{background:var(--accent);color:#102222;border-color:transparent}.panel{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:14px}.connection{margin:15px 0}.connection label{display:grid;gap:3px;color:var(--muted);font-size:12px}.connection .row{align-items:end}.connection input{width:80px}.connection select{min-width:100px}.health{margin-top:12px;border-top:1px solid var(--edge);padding-top:10px}.status{font-weight:650}.status[data-tone=good],.flag[data-on=true]{color:var(--accent)}.status[data-tone=bad],.flag[data-alert=bad][data-on=true]{color:var(--red)}.status[data-tone=demo],.flag[data-alert=warn][data-on=true]{color:var(--amber)}.flag{border:1px solid var(--edge);border-radius:5px;padding:2px 6px;color:var(--muted);font-size:12px}.flag[data-on=unknown]{opacity:.72}.last{margin-left:auto;font-variant-numeric:tabular-nums}
+.primary{background:var(--accent);color:#102222;border-color:transparent}.panel{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:14px}.connection{margin:15px 0;padding-block:10px}.connection label{display:grid;gap:3px;color:var(--muted);font-size:12px}.connection .row{align-items:end}.connection input{width:80px}.connection select{min-width:100px}.status{font-weight:650}.status[data-tone=good],.flag[data-on=true]{color:var(--accent)}.status[data-tone=bad],.flag[data-alert=bad][data-on=true]{color:var(--red)}.status[data-tone=demo],.flag[data-alert=warn][data-on=true]{color:var(--amber)}.flag{border:1px solid var(--edge);border-radius:5px;padding:2px 6px;color:var(--muted);font-size:12px}.flag[data-on=unknown]{opacity:.72}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,320px);gap:14px;align-items:start}.charts{margin-top:12px;display:grid;gap:8px}.plot{position:relative;background:var(--inside);border:1px solid var(--edge);border-radius:7px;overflow:hidden}.plot h3{padding:5px 10px 0;font-size:12px;color:var(--muted)}canvas{display:block;width:100%;height:126px}.placeholder{padding:55px 12px;text-align:center;color:var(--muted)}.hint{font-size:12px;margin-top:8px;color:var(--muted)}.signals{display:grid;gap:8px;margin:10px 0}.signal{gap:8px;flex-wrap:nowrap;border-top:1px solid var(--edge);padding:7px 0 0}.signal>label{min-width:0;flex:1;overflow-wrap:anywhere}.signal label small{display:block}.signal output{min-width:44px;text-align:right;font:600 13px/1.4 Consolas,monospace}.signal output[data-stale=true]{color:var(--muted);text-decoration:underline dotted}.signal button{padding:2px 7px;min-height:27px}.signal input{min-height:auto;accent-color:var(--accent);margin:0}.chip{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}.search{width:100%;margin-top:10px}.results{max-height:210px;overflow:auto}.results:empty{display:none}.results button{display:block;width:100%;text-align:left;border-radius:4px;margin-top:3px}.popup{position:absolute;pointer-events:none;background:#091118;border:1px solid var(--edge);padding:5px 8px;border-radius:5px;white-space:pre;font-size:12px;z-index:1;max-width:95%;overflow:hidden}
 dialog{max-width:min(680px,calc(100vw - 24px));max-height:90vh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--edge);border-radius:12px;padding:18px}dialog::backdrop{background:#0009}dialog p,dialog h3,dialog ol{margin:10px 0}dialog form{margin-top:14px}dialog table{width:100%;border-collapse:collapse}dialog td,dialog th{text-align:left;padding:6px;border-bottom:1px solid var(--edge)}.factor{max-width:110px}.chart-head label{display:flex;align-items:center;gap:5px}.notice{min-height:1.3em;margin-top:5px}
-@media(max-width:850px){.layout{grid-template-columns:1fr}.last{margin-left:0}}@media(prefers-reduced-motion:no-preference){button{transition:border-color .15s}}
+@media(max-width:850px){.layout{grid-template-columns:1fr}}@media(prefers-reduced-motion:no-preference){button{transition:border-color .15s}}
 .layout{grid-template-columns:minmax(0,1fr) minmax(320px,365px)}.plot canvas{height:clamp(310px,52vh,620px)}.commands{display:grid;gap:12px}.commands section{border-top:1px solid var(--edge);padding-top:12px}.commands h3{margin-bottom:8px}.commands .flag{padding:4px 7px}.commands .row{gap:7px}.commands input[type=checkbox]{min-height:auto;accent-color:var(--accent);margin:0}.commands input[type=number]{width:96px}.commands .danger{border-color:#a95f65;color:#ffc6c6}.commands .feedback{min-height:2.7em;color:var(--muted);overflow-wrap:anywhere}.feedback[data-tone=bad]{color:var(--red)}.feedback[data-tone=good]{color:var(--accent)}
 .signals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));column-gap:14px}.signal>label{font-size:13px}.trace-key{padding:7px 9px 3px}.trace-key span{font-size:12px;color:var(--muted)}#signalDialog{width:min(620px,calc(100vw - 24px))}#signalDialog .results{max-height:45vh;margin:8px 0}#signalDialog .results button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}#signalDialog h2{margin-bottom:8px}
 @media(max-width:850px){.layout{grid-template-columns:1fr}}
 :root[data-theme=dark]{color-scheme:dark;--bg:#111a1e;--panel:#18242a;--inside:#111a1e;--edge:#2d3d44;--text:#e4edef;--muted:#a0b2b9;--accent:#62c9b3;--soft:#213d38;--shadow:0 8px 26px #0002;--red:#ffafb9;--red-soft:#3b2630;--amber:#f1c47b;--amber-soft:#382f24;--button-text:#10241f}
 .primary{color:var(--button-text)}.popup{background:var(--panel)}.commands .danger{color:var(--red)}.rs-guide{margin:0 0 15px}.rs-guide summary,.commands summary{cursor:pointer;font-weight:650}.rs-guide dl{display:grid;grid-template-columns:max-content 1fr;gap:5px 14px;margin-bottom:0}.rs-guide dd{margin:0;color:var(--muted)}.commands details>.row,.commands details>.hint{margin-top:8px}.io-list{display:grid;gap:8px}.io-list h4{margin:0;font-size:12px;color:var(--muted)}@media(max-width:570px){.rs-guide dl{display:block}.rs-guide dd{margin:0 0 9px}}
 .topbar-button{display:inline-grid;place-items:center;width:38px;height:38px;padding:0;background:var(--bg);border:1px solid var(--edge);border-radius:7px;color:var(--text);font-size:18px;font-weight:650;line-height:1;text-decoration:none}.topbar-button:hover{border-color:var(--accent)}.theme{font-size:21px}.author-tools{font-size:12px;font-weight:750;letter-spacing:-.5px}.author-arrow{font-size:10px;margin-left:1px}.app-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;margin-bottom:14px}.app-heading .row{flex-wrap:nowrap;gap:clamp(6px,1vw,10px)}.app-heading small{font-size:13px}.panel{box-shadow:var(--shadow)}main{max-width:1440px;padding-inline:clamp(14px,3vw,40px)}
-.operator-panel{gap:15px}.operator-panel .arm-toggle{font-size:13px;color:var(--muted)}#frequencyForm{display:grid;grid-template-columns:1fr 1fr;gap:9px}#frequencyForm label{display:grid;gap:5px;color:var(--muted);font-size:12px;font-weight:650}#frequencyForm input,#frequencyForm select{width:100%;min-height:43px;color:var(--text);font-size:16px;font-weight:650}#setFrequency{grid-column:1/-1;text-align:center}.drive-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.drive-actions button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;font-size:15px}.drive-actions .danger{border-color:var(--red);background:var(--red-soft)}.command-note{font-size:12px}
-.event-list{display:grid;gap:7px;margin-top:10px}.event-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--edge);background:var(--inside)}.event-row strong,.event-row output{display:block}.event-row output{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.event-row[data-active=true][data-kind=fault]{background:var(--red-soft);color:var(--red);border-color:var(--red)}.event-row[data-active=true][data-kind=warning]{background:var(--amber-soft);color:var(--amber);border-color:var(--amber)}.event-row[data-active=true] output{color:inherit}.event-row button{min-height:30px;font-size:12px}
-.advanced-controls{border-top:1px solid var(--edge);padding-top:12px}.advanced-controls form{margin-top:10px}.advanced-controls label{font-size:13px}
 .signal .signal-name{min-width:0;flex:1;overflow-wrap:anywhere}.signal-settings{margin:4px 0 7px}.signal-settings summary{width:fit-content;color:var(--muted);font-size:12px;cursor:pointer}.signal-scale{border:0;padding:0;margin:4px 0 7px;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.signal-scale label{display:grid;gap:2px;color:var(--muted);font-size:11px}.signal-scale input{width:100%;min-width:0;padding:4px 5px;font-size:12px}.signal-scale-error{margin:0 0 6px;color:var(--red);font-size:12px}.signal-group{grid-column:1/-1;margin:6px 0 1px;font-size:13px;color:var(--muted)}
 .plot-viewport{position:relative;overflow-x:auto}.plot-viewport canvas{display:block}.signal-scale .axis-option{display:flex;align-items:center;gap:6px;font-size:12px}.signal-scale .axis-option input{width:auto;margin:0}
-.drive-parameters{margin-top:14px}.drive-parameters>summary{font-size:17px;font-weight:750}.parameter-tools{margin:12px 0;gap:10px}.parameter-tools label{display:grid;gap:3px}.parameter-tools input{width:10em}.parameter-table{overflow-x:auto;max-height:44rem;margin-top:8px}.parameter-table table{width:100%;border-collapse:collapse;min-width:650px}.parameter-table th,.parameter-table td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--edge)}.parameter-table th{position:sticky;top:0;background:var(--panel)}.parameter-table td:nth-child(3){font-variant-numeric:tabular-nums}.parameter-table input,.parameter-table select{width:9.5em;max-width:100%}.parameter-table td:last-child{width:1%;white-space:nowrap}.drive-parameters .feedback{margin:6px 0}
+.parameter-tools{margin:12px 0;gap:10px}.parameter-tools label{display:grid;gap:3px}.parameter-tools input{width:10em}.parameter-table{overflow-x:auto;max-height:44rem;margin-top:8px}.parameter-table table{width:100%;border-collapse:collapse;min-width:650px}.parameter-table th,.parameter-table td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--edge)}.parameter-table th{position:sticky;top:0;background:var(--panel)}.parameter-table td:nth-child(3){font-variant-numeric:tabular-nums}.parameter-table input,.parameter-table select{width:9.5em;max-width:100%}.parameter-table td:last-child{width:1%;white-space:nowrap}.drive-parameters .feedback{margin:6px 0}
 .chart-head{display:grid;justify-content:stretch;gap:8px}.chart-head .row{justify-content:flex-start}.poll-panel{border:1px solid var(--edge);border-radius:8px;padding:8px 10px;margin:10px 0;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}.poll-panel h3{font-size:13px}.poll-panel .row{gap:7px;margin:0}.poll-panel label{display:flex;align-items:center;gap:6px;font-size:12px}.poll-panel input{width:6em}.poll-panel output{font-variant-numeric:tabular-nums}
 .parameter-groups{display:grid;gap:8px}.parameter-group{border:1px solid var(--edge);border-radius:var(--radius,8px);padding:9px 12px}.parameter-group>summary{font-weight:650;cursor:pointer}.parameter-group .parameter-tools{margin:8px 0}.parameter-group .parameter-table{margin-top:0}.parameter-table tr:focus{outline:2px solid var(--accent);outline-offset:-2px}
 #parameterLookup{display:grid;grid-template-columns:minmax(0,15rem) max-content;align-items:end;gap:5px 10px;justify-content:start}
@@ -51,7 +48,6 @@ canvas.trend-navigable:active{cursor:grabbing}
 #trendFileError:not(:empty){color:var(--red)}
 
 
-#rsReference{display:block}
 .io-list .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.25em,1fr))}
 #analogInputs,#analogOutputs{grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr))}
 .signal-reading{text-align:right}
@@ -59,9 +55,6 @@ canvas.trend-navigable:active{cursor:grabbing}
 .signal-reading small{font-size:11px;line-height:1.2;visibility:hidden}
 .signal-reading output[data-stale=true]+small{visibility:visible}
 
-
-
-#diagnosticsPanel{margin-top:8px}#diagnosticsPanel summary{cursor:pointer}#diagnosticsPanel .row label{display:flex;align-items:center;gap:6px}#diagnosticsPanel input{width:auto}#diagnosticLog{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:12px}
 
 
 .map-scroll { overflow: auto; block-size: 18rem; margin: .6rem 0; scrollbar-gutter: stable; }
@@ -78,11 +71,9 @@ button { block-size: 37px; max-inline-size: 100%; }
 .row > label { min-inline-size: 0; max-inline-size: 100%; }
 .row select { max-inline-size: 100%; }
 .topbar-button { block-size: 38px; }
-.drive-actions button { block-size: 46px; }
 .signal button { block-size: 27px; }
-.event-row button { block-size: 34px; }
 #parameterLookup button { block-size: 42px; }
-#disconnect, #switchChannel { inline-size: 11rem; }
+#disconnect { inline-size: 11rem; }
 .results button { block-size: 4em; overflow: auto; }
 
 .readout-slot {
@@ -93,20 +84,128 @@ button { block-size: 37px; max-inline-size: 100%; }
   overflow-wrap: anywhere;
   scrollbar-gutter: stable;
 }
-.health { display: grid; grid-template-columns: minmax(0, 1fr) max-content; }
-.health .last { margin: 0; white-space: nowrap; }
+.health {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12rem;
+  align-items: start;
+  gap: 2px 12px;
+  margin-block-start: 8px;
+  padding-block-start: 5px;
+  border-block-start: 1px solid var(--edge);
+}
+.health .last { line-height: 21px; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+.connection .readout-slot { --lines: 1; }
+.connection #detail { margin-block-start: 2px; line-height: 1.35; }
 .commands .feedback { font-size: 13px; }
-#commandResult, #controlSources, #unblockContext, #faultDescription, #warningDescription, #compareSummary { --lines: 3; }
+#compareSummary { --lines: 3; }
 #detail, #commandResult, #diagnosticLog { overscroll-behavior: contain; }
 #diagnosticLog { block-size: 9em; line-height: 1.5; overflow: auto; scrollbar-gutter: stable; }
 #pollMinimum, #pollActual { display: block; margin: 0; white-space: nowrap; }
 #pollMinimum { inline-size: 11em; }
 #pollActual { inline-size: 17em; }
+#manualPoll { display: flex; align-items: center; gap: 6px; }
+#autoPeriod { color: var(--muted); opacity: 1; }
 #window, #trendFileWindow { inline-size: 8.5em; }
 .trend-position { display: block; block-size: 20px; min-block-size: 20px; padding: 0; }
+
+.operator-panel {
+  gap: 8px;
+  padding: 12px;
+}
+.operator-panel section { padding-block-start: 8px; }
+.operator-panel h3 { margin-block-end: 5px; }
+.operator-panel .arm-toggle { font-size: 13px; color: var(--muted); }
+.operator-panel button,
+.operator-panel input[type=number],
+.operator-panel select {
+  min-block-size: 32px;
+  block-size: 32px;
+  padding: 4px 8px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+#frequencyForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 7px;
+}
+#frequencyForm label {
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+#frequencyForm input, #frequencyForm select { inline-size: 100%; min-inline-size: 0; font-weight: 650; }
+#setFrequency { grid-column: 1 / -1; }
+.drive-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.drive-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  block-size: 36px;
+  font-size: 14px;
+}
+.drive-actions .danger { border-color: var(--red); background: var(--red-soft); }
+
+.operator-readouts {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.operator-readouts #commandResult { min-block-size: 0; font-size: inherit; }
+#rsReference, #commandContext, #liveDirection, #modeWord, #pidContext { --lines: 1; }
+.operator-panel .hint { margin-block-start: 3px; line-height: 1.35; }
 #flags { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-#flags .flag { block-size: calc(2lh + 10px); overflow-wrap: anywhere; }
-.io-list .flag { block-size: 34px; overflow: auto; white-space: nowrap; }
+#flags .flag {
+  block-size: calc(2lh + 6px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  align-content: center;
+}
+.operator-panel .flag { padding: 2px 5px; line-height: 1.3; }
+
+.event-list { display: grid; gap: 4px; margin-block-start: 6px; }
+.event-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--inside);
+}
+.event-row > div {
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.event-row strong, .event-row output { font-size: 12px; line-height: 1.35; }
+.event-row strong {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr);
+  align-items: center;
+  text-align: center;
+}
+.event-row abbr { text-decoration: none; }
+.event-icon { font-size: 14px; line-height: 1; }
+#faultRow .event-icon { font-size: 17px; }
+.event-row output { align-content: safe center; color: var(--muted); }
+.event-row[data-active=true][data-kind=fault] { background: var(--red-soft); color: var(--red); border-color: var(--red); }
+.event-row[data-active=true][data-kind=warning] { background: var(--amber-soft); color: var(--amber); border-color: var(--amber); }
+.event-row[data-active=true] output { color: inherit; }
+
+.advanced-controls { border-block-start: 1px solid var(--edge); padding-block-start: 8px; }
+.operator-panel .advanced-controls > .row { margin-block-start: 5px; }
+.advanced-controls label { font-size: 13px; }
+#switchChannel { inline-size: 9rem; }
+.io-list { gap: 4px; }
+.io-list .flag { block-size: 25px; overflow: auto; white-space: nowrap; }
 
 .signal-reading { flex: 0 0 min(45%, 8rem); min-inline-size: 0; }
 .signal-reading output { min-inline-size: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -127,10 +226,99 @@ button { block-size: 37px; max-inline-size: 100%; }
 .compare-source .hint { margin: 0; }
 .map-scroll table { table-layout: fixed; min-inline-size: 36rem; overflow-wrap: anywhere; }
 
+.parameter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 12px 8px;
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--edge);
+}
+.parameter-tabs [aria-selected="true"] {
+  background: var(--soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.parameter-tabs button, [role="tabpanel"] .parameter-tools button, .parameter-stop button,
+#diagnosticsPanel button, #motorFormatForm button {
+  block-size: auto;
+  line-height: 1.3;
+}
+.parameter-operation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 8px 14px;
+}
+#parameterProgress { visibility: hidden; min-inline-size: 0; max-inline-size: 32rem; }
+#parameterProgress.has-progress { visibility: visible; }
+#parameterProgressText {
+  display: block;
+  block-size: 1.5rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+#parameterProgressBar { display: block; inline-size: 100%; block-size: .65rem; accent-color: var(--accent); }
+.parameter-stop { inline-size: 15.5em; min-block-size: 36px; }
+.parameter-stop button { inline-size: 100%; }
+.transfer-options { align-items: end; }
+#parameterExports {
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+  margin: 5px 0;
+  max-inline-size: calc(100vw - 32px);
+  padding: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+#parameterExports:popover-open { display: grid; gap: 4px; }
+#parameterExports button { text-align: start; }
+
+.parameter-table .motor-format-button {
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 4px 6px;
+  white-space: normal;
+  line-height: 1.2;
+}
+#motorFormatDialog { inline-size: min(640px, calc(100vw - 24px)); }
+#motorFormatForm { display: grid; gap: 10px; }
+#motorFormatForm label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+}
+#motorFormatForm input { inline-size: min(100%, 16rem); color: var(--text); }
+#motorFormatError { margin: 0; --lines: 3; }
+
+.section-disclosure { margin-block-start: 14px; }
+.rs-guide > summary, .section-disclosure > summary {
+  font-size: 1rem;
+  line-height: 1.5;
+  font-weight: 650;
+  cursor: pointer;
+}
+.full-rs { display: block; font-size: 16px; }
+.full-rs-content { display: grid; gap: 12px; margin-block-start: 12px; }
+.full-rs .hint, .full-rs .flag { font-size: 14px; }
+.full-rs button { block-size: auto; min-block-size: 40px; }
+#diagnosticsPanel .row { margin-block-start: 8px; }
+#diagnosticsPanel .row label { display: flex; align-items: center; gap: 6px; }
+#diagnosticFrames { min-block-size: 0; accent-color: var(--accent); }
+#diagnosticHealth, #diagnosticStats { --lines: 3; }
+#diagnosticLog { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: 12px; }
+
 @media (max-width: 570px) {
-  .health { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .health { grid-template-columns: minmax(0, 1fr); }
+  .health .last { text-align: start; }
+  .connection #detail { --lines: 2; }
   .compare-source { grid-template-columns: minmax(0, 1fr); gap: 4px; margin-block-end: 8px; }
   .compare-source button { justify-self: start; }
+  .parameter-operation { grid-template-columns: minmax(0, 1fr); }
+  #diagnosticHealth, #diagnosticStats { --lines: 5; }
 }
 </style>
 </head>
@@ -157,18 +345,6 @@ button { block-size: 37px; max-inline-size: 100%; }
       <small id="last" class="last">Останнє оновлення –</small>
     </div>
     <div id="detail" class="notice muted readout-slot"></div>
-    <details id="diagnosticsPanel">
-      <summary>Діагностика RS-485</summary>
-      <p id="diagnosticHealth" class="hint readout-slot">Очікування сеансу RS-485.</p>
-      <p id="diagnosticStats" class="hint readout-slot"></p>
-      <p id="diagnosticControl" class="hint readout-slot" aria-label="Останнє блокування керування"></p>
-      <div class="row">
-        <label><input id="diagnosticFrames" type="checkbox"> Записувати байти TX/RX</label>
-        <button type="button" id="diagnosticRetry" disabled>Повторно перевірити адреси</button>
-        <button type="button" id="diagnosticSave" disabled>Зберегти діагностику JSON</button>
-      </div>
-      <pre id="diagnosticLog" aria-label="Останні події"></pre>
-    </details>
   </section>
   <details class="panel rs-guide">
     <summary>Налаштування MFC710 для керування через RS</summary>
@@ -207,10 +383,12 @@ button { block-size: 37px; max-inline-size: 100%; }
           <label>
             <select id="pollMode" aria-label="Режим оновлення"><option value="auto">Автоматично</option><option value="manual">Вручну</option></select>
           </label>
-          <label id="manualPoll">Інтервал, мс
+          <div id="manualPoll">
+            <label for="autoPeriod">Інтервал, мс</label>
+            <input id="autoPeriod" type="text" value="Авто" aria-describedby="pollMinimum" disabled>
             <input id="period" type="number" value="500" step="1" aria-describedby="pollMinimum"
-              inputmode="numeric" disabled>
-          </label>
+              inputmode="numeric" hidden disabled>
+          </div>
         </div>
         <small id="pollMinimum" class="hint"></small>
         <output id="pollActual" class="hint">Фактичний інтервал – —</output>
@@ -224,7 +402,7 @@ button { block-size: 37px; max-inline-size: 100%; }
       <h2 id="controlsTitle">Керування ПЧ</h2>
       <label class="row arm-toggle"><input id="arm" type="checkbox" disabled> Дозволити команди з браузера</label>
       <form id="frequencyForm" class="row">
-        <label><span>Завдання, <span id="driveUnit">Гц</span></span><input id="frequency" type="number" required min="0" max="500" step="0.1" placeholder="0,0" disabled></label>
+        <label><span>Завдання, <span id="driveUnit">Гц</span></span><input id="frequency" type="number" required min="0" max="500" step="0.1" placeholder="—" disabled></label>
         <label>Напрямок <select id="direction" disabled><option value="1">Вправо</option><option value="-1">Вліво</option></select></label>
         <button id="setFrequency" type="submit" disabled>Передати завдання</button>
       </form>
@@ -232,9 +410,12 @@ button { block-size: 37px; max-inline-size: 100%; }
         <button id="startDrive" class="primary" type="button" aria-haspopup="dialog" aria-controls="startConfirmDialog" disabled><span aria-hidden="true">▶</span> Пуск</button>
         <button id="stopDrive" class="danger" type="button" disabled><span aria-hidden="true">■</span> Стоп</button>
       </div>
-      <p id="stopContext" class="hint readout-slot"></p>
-      <div class="muted command-note"><output id="rsReference"></output><div id="commandContext" class="readout-slot"></div></div>
-      <p id="commandResult" class="feedback readout-slot" role="status"></p>
+      <div class="operator-readouts">
+        <output id="rsReference" class="readout-slot"></output>
+        <p id="stopContext" class="readout-slot"></p>
+        <p id="commandContext" class="readout-slot"></p>
+        <p id="commandResult" class="feedback readout-slot" role="status"></p>
+      </div>
       <section aria-labelledby="stateTitle">
         <h3 id="stateTitle">Стан перетворювача частоти</h3>
         <div id="flags" class="row" aria-label="Стани ПЧ"></div>
@@ -243,11 +424,11 @@ button { block-size: 37px; max-inline-size: 100%; }
         <p id="modeWord" class="hint readout-slot"></p>
         <div class="event-list">
           <div id="faultRow" class="event-row" data-kind="fault">
-            <div><strong><span aria-hidden="true">⨯</span> Аварія</strong><output id="faultDescription" class="readout-slot">Немає даних</output></div>
+            <div><strong><span class="event-icon" aria-hidden="true">⨯</span><span>Аварія</span></strong><output id="faultDescription" class="readout-slot">Немає даних</output></div>
             <button id="resetFault" type="button" disabled>Скинути</button>
           </div>
           <div id="warningRow" class="event-row" data-kind="warning">
-            <div><strong><span aria-hidden="true">△</span> Попередження</strong><output id="warningDescription" class="readout-slot">Немає даних</output></div>
+            <div><strong><span class="event-icon" aria-hidden="true">△</span><abbr title="Попередження">Поперед.</abbr></strong><output id="warningDescription" class="readout-slot">Немає даних</output></div>
           </div>
         </div>
       </section>
@@ -278,52 +459,76 @@ button { block-size: 37px; max-inline-size: 100%; }
       </section>
     </aside>
   </div>
-  <details id="driveParameters" class="panel drive-parameters">
+  <details id="driveParameters" class="panel section-disclosure drive-parameters">
     <summary>Параметри ПЧ</summary>
-    <form class="parameter-tools" id="parameterLookup">
-      <label for="parameterNumber">Точний номер параметра</label>
-      <input id="parameterNumber" type="text" autocomplete="off" placeholder="Наприклад 2.110"
-        pattern="[0-6][.][0-9]{1,3}" aria-describedby="parameterLookupHint" required>
-      <button type="submit">Знайти параметр</button>
-      <small id="parameterLookupHint">Номери від 0.1 до 6.255. Можна запитати параметр поза списком.</small>
-    </form>
-    <p class="hint">Запис потребує зупинки ПЧ, зняття команди пуску й увімкнення «Дозволити команди з браузера». Параметри без підтвердженого формату запису доступні для читання.</p>
+    <div class="parameter-tabs" role="tablist" aria-label="Параметрування ПЧ">
+      <button id="parametersTab" type="button" role="tab" aria-selected="true" aria-controls="parametersPane">Параметри</button>
+      <button id="parameterMapTab" type="button" role="tab" aria-selected="false" aria-controls="parameterMapPane" tabindex="-1">Карта параметрування</button>
+      <button id="parameterTransferTab" type="button" role="tab" aria-selected="false" aria-controls="parameterTransferPane" tabindex="-1">Перенесення параметрів</button>
+    </div>
+    <div class="parameter-operation">
+      <div id="parameterProgress">
+        <label for="parameterProgressBar" id="parameterProgressText"></label>
+        <progress id="parameterProgressBar" max="1" value="0"></progress>
+      </div>
+      <div class="parameter-stop">
+        <button id="stopParameterScan" type="button" hidden disabled>Зупинити перевірку групи</button>
+        <button id="stopParameterMap" type="button" hidden disabled>Зупинити зчитування</button>
+        <button id="cancelParameterBatch" type="button" hidden disabled>Зупинити запис</button>
+      </div>
+    </div>
     <p id="parameterStatus" class="feedback readout-slot" role="status"></p>
     <details id="parameterOutcomePanel"><summary>Результат останнього плану запису</summary><ol id="parameterOutcome"><li>Ще немає результату запису.</li></ol></details>
-    <p id="parameterScanStatus" class="feedback readout-slot" role="status"></p>
-    <div class="row parameter-tools">
-      <button id="stopParameterScan" type="button" disabled>Зупинити перевірку групи</button>
-      <button id="writeAllParameters" class="primary" type="button" disabled>Записати всі параметри</button>
-      <button id="cancelParameterBatch" type="button" disabled>Зупинити запис</button>
-      <small id="parameterDraftCount" class="hint"></small>
-    </div>
-    <details class="parameter-group">
-      <summary>Карта параметрування</summary>
+    <section id="parametersPane" role="tabpanel" aria-labelledby="parametersTab">
+      <form class="parameter-tools" id="parameterLookup">
+        <label for="parameterNumber">Точний номер параметра</label>
+        <input id="parameterNumber" type="text" autocomplete="off" placeholder="Наприклад 2.110"
+          pattern="[0-6][.][0-9]{1,3}" aria-describedby="parameterLookupHint" required>
+        <button type="submit">Знайти параметр</button>
+        <small id="parameterLookupHint">Номери від 0.1 до 6.255. Можна запитати параметр поза списком.</small>
+      </form>
+      <p class="hint">Запис потребує зупинки ПЧ, зняття команди пуску й увімкнення «Дозволити команди з браузера». Параметри без підтвердженого формату запису доступні для читання.</p>
       <div class="row parameter-tools">
-        <button id="readParameterMap" type="button">Зчитати карту з ПЧ</button>
-        <button id="stopParameterMap" type="button" disabled>Зупинити зчитування</button>
-        <button id="importParameterMap" type="button">Відкрити карту JSON</button>
+        <button id="writeAllParameters" class="primary" type="button" disabled>Записати зміни</button>
+        <small id="parameterDraftCount" class="hint"></small>
+      </div>
+      <p id="parameterScanStatus" class="feedback readout-slot" role="status"></p>
+      <div id="parameterGroups" class="parameter-groups"></div>
+    </section>
+    <section id="parameterMapPane" role="tabpanel" aria-labelledby="parameterMapTab" hidden>
+      <div class="row parameter-tools">
+        <button id="readParameterMap" class="primary" type="button">Зчитати карту з ПЧ</button>
+        <button id="importParameterMap" type="button">Відкрити JSON</button>
         <input id="parameterMapFile" type="file" accept=".json,application/json" hidden>
-      </div>
-      <div class="row parameter-tools">
-        <button id="saveParameterMap" type="button" disabled>Скачати JSON</button>
-        <button id="saveWordMap" type="button" disabled>Скачати звіт Word</button>
-        <button id="saveReadableMap" type="button" disabled>Скачати CSV для Excel</button>
-        <button id="compareParameterMap" type="button" disabled>Порівняти з ПЧ</button>
-        <label>Режим перенесення <select id="restoreMode"><option value="selective">Вибіркове перенесення</option><option value="full">Відновлення сумісної резервної копії</option></select></label>
-        <button id="restoreParameterMap" type="button" disabled>Переглянути план запису</button>
-        <button id="savePartialMap" type="button" disabled>Скачати часткову карту JSON</button>
-      </div>
-      <div class="row parameter-tools">
-        <label>Виконання підключеного ПЧ за шильдиком
-          <select id="parameterMapVariant"><option value="">Не вказано</option><option value="400">400 В</option><option value="500">500 В</option><option value="690">690 В</option></select>
-        </label>
+        <button id="parameterExport" type="button" popovertarget="parameterExports" disabled>Експорт <span aria-hidden="true">▾</span></button>
+        <div id="parameterExports" popover aria-label="Формати експорту" role="group">
+          <button id="saveParameterMap" type="button" disabled>Резервна копія JSON</button>
+          <button id="saveWordMap" type="button" disabled>Звіт Word</button>
+          <button id="saveReadableMap" type="button" disabled>Таблиця CSV</button>
+          <button id="savePartialMap" type="button" hidden disabled>Часткова карта JSON</button>
+        </div>
       </div>
       <p id="parameterMapInfo" class="hint readout-slot"></p>
       <details id="parameterMapPreview">
         <summary>Переглянути карту</summary>
         <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Слово</th><th>Значення</th><th>Стан</th><th>Початкове слово</th></tr></thead><tbody id="parameterMapPreviewRows"><tr><td colspan="6">Відкрий або зчитай карту.</td></tr></tbody></table></div>
       </details>
+      <p id="parameterMapStatus" class="feedback readout-slot" role="status"></p>
+    </section>
+    <section id="parameterTransferPane" role="tabpanel" aria-labelledby="parameterTransferTab" hidden>
+      <div class="row parameter-tools transfer-options">
+        <label>Виконання підключеного ПЧ за шильдиком
+          <select id="parameterMapVariant"><option value="">Не вказано</option><option value="400">400 В</option><option value="500">500 В</option><option value="690">690 В</option></select>
+        </label>
+        <label>Режим перенесення
+          <select id="restoreMode"><option value="selective">Вибіркове перенесення</option><option value="full">Відновлення сумісної резервної копії</option></select>
+        </label>
+      </div>
+      <div class="row parameter-tools">
+        <button id="compareParameterMap" type="button" disabled>Порівняти карту з ПЧ</button>
+        <button id="restoreParameterMap" class="primary" type="button" disabled>Переглянути план запису</button>
+      </div>
+      <p id="parameterTransferSource" class="hint readout-slot"></p>
       <p id="parameterCompatibility" class="hint readout-slot"></p>
       <details id="parameterMapDifferences">
         <summary>Відмінності параметрів і вибір для перенесення</summary>
@@ -332,11 +537,10 @@ button { block-size: 37px; max-inline-size: 100%; }
           <div id="restoreSelection" class="parameter-tools"></div>
         </div>
       </details>
-      <p id="parameterMapStatus" class="feedback readout-slot" role="status"></p>
-    </details>
-    <div id="parameterGroups" class="parameter-groups"></div>
+      <p id="parameterTransferStatus" class="feedback readout-slot" role="status"></p>
+    </section>
   </details>
-  <details id="mapComparison" class="panel drive-parameters">
+  <details id="mapComparison" class="panel section-disclosure drive-parameters">
     <summary>Порівняння двох карт MFC710</summary>
     <div class="row compare-source">
       <button type="button" id="chooseCompareA" aria-describedby="compareSourceA">Відкрити карту A</button>
@@ -359,18 +563,32 @@ button { block-size: 37px; max-inline-size: 100%; }
     <p id="compareCompatibility" class="hint readout-slot"></p>
     <div class="map-scroll"><table><thead><tr><th>Параметр</th><th>Назва</th><th>Одиниця</th><th>A</th><th>B</th><th>Сирі слова</th><th>Семантичне порівняння</th></tr></thead><tbody id="compareRows"></tbody></table></div>
   </details>
-  <details id="forcePanel" class="panel commands" style="margin-top:14px">
-    <summary>Примусове керування RS</summary>
-    <div class="row">
-      <label class="row"><input id="forceStart" type="checkbox" disabled> Пуск / стоп</label>
-      <label class="row"><input id="forceSpeed" type="checkbox" disabled> Частота / швидкість</label>
-      <label class="row"><input id="forcePid" type="checkbox" disabled> Задатчик ПІД</label>
-      <button id="applyForce" type="button" disabled>Застосувати</button>
+  <details id="forcePanel" class="panel section-disclosure commands full-rs">
+    <summary>Повне керування RS</summary>
+    <div class="full-rs-content">
+      <div class="row">
+        <label class="row"><input id="forceStart" type="checkbox" disabled> Пуск / стоп</label>
+        <label class="row"><input id="forceSpeed" type="checkbox" disabled> Частота / швидкість</label>
+        <label class="row"><input id="forcePid" type="checkbox" disabled> Задатчик ПІД</label>
+        <button id="applyForce" type="button" disabled>Застосувати</button>
+      </div>
+      <p id="forceState" class="hint readout-slot"></p>
+      <p class="hint">Тестове заміщення DI ігнорує фізичні сигнали. Режим доступний лише за активного блокування RS та зупиненого привода. Для запуску спочатку поверни фізичні входи, потім зніми RS-блокування.</p>
+      <div id="forceInputs" class="row"></div>
+      <div class="row"><button id="applyInputs" type="button" disabled>Імітувати DI</button><button id="restoreInputs" type="button" disabled>Повернути фізичні DI</button></div>
     </div>
-    <p id="forceState" class="hint readout-slot"></p>
-    <p class="hint">Тестове заміщення DI ігнорує фізичні сигнали. Режим доступний лише за активного блокування RS та зупиненого привода. Для запуску спочатку поверни фізичні входи, потім зніми RS-блокування.</p>
-    <div id="forceInputs" class="row"></div>
-    <div class="row"><button id="applyInputs" type="button" disabled>Імітувати DI</button><button id="restoreInputs" type="button" disabled>Повернути фізичні DI</button></div>
+  </details>
+  <details id="diagnosticsPanel" class="panel section-disclosure">
+    <summary>Діагностика RS-485</summary>
+    <p id="diagnosticHealth" class="hint readout-slot">Очікування сеансу RS-485.</p>
+    <p id="diagnosticStats" class="hint readout-slot"></p>
+    <p id="diagnosticControl" class="hint readout-slot" aria-label="Останнє блокування керування"></p>
+    <div class="row">
+      <label><input id="diagnosticFrames" type="checkbox"> Записувати байти TX/RX</label>
+      <button type="button" id="diagnosticRetry" disabled>Повторно перевірити адреси</button>
+      <button type="button" id="diagnosticSave" disabled>Зберегти діагностику JSON</button>
+    </div>
+    <pre id="diagnosticLog" aria-label="Останні події"></pre>
   </details>
 </main>
 <dialog id="motorFormatDialog" aria-labelledby="motorFormatTitle" aria-describedby="motorFormatInfo">
@@ -383,7 +601,7 @@ button { block-size: 37px; max-inline-size: 100%; }
     <label>Номінал самого перетворювача в тих самих одиницях
       <input id="motorFormatRated" type="text" inputmode="decimal" required>
     </label>
-    <p id="motorFormatError" class="feedback" role="status"></p>
+    <p id="motorFormatError" class="feedback readout-slot" role="status"></p>
     <div class="row">
       <button formnovalidate autofocus>Скасувати</button>
       <button id="confirmMotorFormat" class="primary">Підтвердити масштаб</button>
@@ -410,13 +628,14 @@ button { block-size: 37px; max-inline-size: 100%; }
   <p>Монітор перевіряє дозвіл RS і активні джерела за станом ПЧ. Пуск і стоп змінюють біт 15 регістра 2000, скидання формує імпульс бітом 1. Блокування використовує біти 12–14. У 2001 записується завдання зі знаком: Гц для U/f, об/хв для векторного режиму. Зміна напрямку доступна після зупинки. Задатчик ПІД записується в 2002. Перемикання A/B записує 0 або 1 лише в RS-точку, вже призначену параметром 2.1. Підтвердження запису звіряється окремим читанням.</p>
   <p>Кнопка «Стоп» передає штатну команду RS. Для аварійної зупинки використовуй штатний контур шафи. Перед стендовою перевіркою узгодь реакцію ПЧ на втрату RS за 3.60/3.61. Скидання аварії виконуй після усунення причини й зняття команди пуску.</p>
   <h3>Карта параметрування</h3>
-  <p>JSON містить зчитані слова груп 1–6 і версію ПЗ. Word містить звіт за групами, CSV – таблицю для Excel. Після відкриття JSON порівняй карту з підключеним ПЧ й переглянь список змін. Записуються лише відмінні параметри з підтримуваним форматом запису. Звіт про зчитування відокремлює відсутні регістри від помилок обміну.</p>
+  <p>JSON містить зчитані слова груп 1–6 і версію ПЗ. Word містить звіт за групами, CSV – таблицю для Excel. Зчитуй і відкривай файли у вкладці «Карта параметрування», а зберігай через меню «Експорт». У вкладці «Перенесення параметрів» укажи виконання ПЧ за шильдиком, порівняй карту з підключеним ПЧ й переглянь план запису. Записуються лише відмінні параметри з підтримуваним форматом запису. Звіт про зчитування відокремлює відсутні регістри від помилок обміну.</p>
+  <p>Розгорни «Діагностика RS-485» під розділом «Повне керування RS», щоб переглянути стан обміну та журнал.</p>
   <h3>Регістр та шкала</h3>
   <p>У налаштуваннях сигналу вимкни «Автомасштаб», щоб зафіксувати межі графіка. «Окрема вісь Y зліва» показує поділки кольором відповідної кривої. Для PCH з визначеним форматом застосовується масштаб з додатка A. Для програмованих точок і копій сигналів зі змінним форматом можна вручну задати множник і одиницю.</p>
   <p>Адреси в кадрі FC03 беруться з карти MFC710. Приклади 2006, 1151 і 40004 передаються як числові адреси, без віднімання 1 або 40001. Якщо ПЧ відповідає винятком, його код і адресу видно під статусом. Стани готовності, роботи, аварії й попередження беруться з PCH.061–063 та PCH.065. Коди подій читаються з PCH.206 і PCH.207, описи – за таблицею 6.1.</p>
   <p>У «Налаштуваннях шкали» кожного сигналу межі задають видимий діапазон, а множник перераховує покази. Для сирих слів вихідної частоти та уставки за замовчуванням використовується 0,1 Гц за відлік (500 → 50 Гц). Якщо показ OP‑11 відрізняється, зміни множник. Якщо для параметра задано множник групи 0, він замінює автоматичний множник сигналу.</p>
   <p>Для групи 0 додаток C визначає фізичні одиниці, а формат сирого слова для цих регістрів не уточнений. Множник і знак можна задати вручну після звірки. Після зміни формату історія сеансу очищується, щоб не змішувати шкали. У демо фізичні одиниці задає модель симуляції.</p>
-  <p>Автоматичний інтервал фіксований для поточного набору сигналів та швидкості RS‑485. Розрахунок враховує блоки регістрів і запас на відповідь ПЧ. Тайм-аути, запис команд і зчитування параметрів можуть затримати оновлення. Якщо значення не отримано, на графіку буде розрив. Історія в пам’яті обмежена 12 000 циклами.</p>
+  <p>У полі «Інтервал» автоматичний режим показує «Авто». При поверненні до ручного режиму відновлюється задане вручну значення. Автоматичний інтервал фіксований для поточного набору сигналів та швидкості RS‑485. Розрахунок враховує блоки регістрів і запас на відповідь ПЧ. Тайм-аути, запис команд і зчитування параметрів можуть затримати оновлення. Якщо значення не отримано, на графіку буде розрив. Історія в пам’яті обмежена 12 000 циклами.</p>
   <p>Кнопка «Завантажити CSV» зберігає виміри з трендів. «Відкрити CSV / діагностику» показує збережений графік. У діагностичному JSON доступні час отримання кожного блока та причини пропусків. Після натискання «Пауза» та під час перегляду CSV колесо миші змінює масштаб часу. Перетягування графіка або повзунок переміщує вікно за часом. Поле «Вікно» задає тривалість видимого відрізка. Під час паузи виміри продовжують записуватися.</p>
   <h3>Джерела</h3>
   <p><a href="https://twerd.pl/wp-content/uploads/2025/02/dtr-mfc710-op11-en.pdf" target="_blank" rel="noopener">Інструкція TWERD MFC710 з панеллю OP‑11, редакція 8.1 (PDF, англійською)</a>. Розділ 13 – зв’язок RS, додаток A – точки PCH, додаток B – функції ПЛК, додаток C – параметри ПЧ.</p>
@@ -3228,9 +3447,12 @@ function updatePollUI() {
   const field = $('period');
   const {min,max} = manualPollBounds(configuration);
   field.disabled = !manual;
+  field.hidden = !manual;
+  $('autoPeriod').hidden = manual;
+  $('manualPoll').querySelector('label').htmlFor = manual ? field.id : 'autoPeriod';
   field.min = min;
   field.max = max;
-  if (document.activeElement!==field || !manual) field.value = normalizeManualPeriod(preferredManualPeriod,{min,max});
+  if (manual && document.activeElement!==field) field.value = normalizeManualPeriod(preferredManualPeriod,{min,max});
   $('pollMinimum').textContent = manual ? 'Мінімум – '+min+' мс' : 'Задано – '+configuration.floor+' мс';
   const actual = configuration.key===pollTiming.key ? pollTiming.actual : undefined;
   $('pollActual').textContent = 'Фактичний інтервал – '+(actual===undefined ? '—' : Math.round(actual)+' мс');
@@ -3455,9 +3677,24 @@ function requestCommand(kind,value) {
     const dialog=$('startConfirmDialog');
     if (dialog.open) return;
     session.diagnostics?.checkClock();
-    startConfirmation={session,clickedAt,generation:session.diagnostics?.generation,controlEpoch:session.controlEpoch};
-    $('startConfirmText').textContent=session.mode==='demo' ? 'Імітувати пуск насоса?' :
+    const sourceWord=currentWord(2004);
+    let value=null;
+    let prompt=session.mode==='demo' ? 'Імітувати пуск насоса?' :
       'Подати ПУСК на MFC710 (адреса '+$('address').value+')? Переконайся, що механізм готовий до пуску.';
+    if (session.mode==='real' && (sourceWord&0x2000)) {
+      if (sourceWord&0xc000) return commandFeedback('Пуск скасовано: діє постійна частота або аварійне завдання.','bad');
+      const scale=speedScale(currentWord(41020));
+      if (!scale) return commandFeedback('Пуск очікує зчитування режиму ПЧ для визначення одиниць завдання.','bad');
+      const field=$('frequency');
+      if (!field.valueAsNumber) return commandFeedback('Перед пуском задай ненульове завдання RS і натисни «Передати завдання».','bad');
+      if (!field.reportValidity()) return;
+      const requested=field.valueAsNumber*Number($('direction').value);
+      value={scale,word:Math.round(requested*scale)};
+      prompt+=' Завдання RS: '+numberText(Math.abs(requested))+' '+(scale===10 ? 'Гц' : 'об/хв')+
+        (requested<0 ? ', вліво.' : ', вправо.');
+    }
+    startConfirmation={session,clickedAt,value,generation:session.diagnostics?.generation,controlEpoch:session.controlEpoch};
+    $('startConfirmText').textContent=prompt;
     dialog.showModal();
     return;
   }
@@ -3490,7 +3727,7 @@ async function executeDriveCommand(transport,{kind,value},stillPermitted,onWrite
   let checkedAt=log?.now(),checkedGeneration=log?.generation;
   const [startSignal,,,rsPermission] = await transport.read(1037,4);
   const [sourceWord,pidSource,modeWord] = await transport.read(2004,3);
-  const [controlWord,reference] = await transport.read(2000,2);
+  const [controlWord] = await transport.read(2000,2);
   const [running,ready,fault] = await transport.read(1061,3);
   const check = (condition,message) => {
     if (!condition) throw new RtuError('interlock',message);
@@ -3640,11 +3877,20 @@ async function executeDriveCommand(transport,{kind,value},stillPermitted,onWrite
   check(running===0 && ready!==0 && fault===0 && !(modeWord&13),
     'ПЧ має бути зупинений, готовий і без активної аварії чи блокування');
   check(!(controlWord&0xf002),'На ПЧ є збережена команда Пуск, блокування або активний біт скидання');
-  if (sourceWord&0x2000) check(signed(reference)!==0,'Перед пуском задай ненульове завдання RS');
   const [overrides] = await transport.read(2003,1);
   check(Number.isInteger(overrides) && !(overrides&0x8000),'Перед пуском поверни фізичні DI');
   const [blocked] = await transport.read(1073,1);
   check(blocked===0,'ПЧ сигналізує блокування або стан PCH.073 невідомий');
+  check(Boolean(value)===Boolean(sourceWord&0x2000),'Пуск скасовано: джерело завдання змінилося. Підтвердь пуск повторно.');
+  if (value) {
+    check(!(sourceWord&0xc000),'Пуск скасовано: діє постійна частота або аварійне завдання.');
+    const [operationMode] = await transport.read(41020,1);
+    check(speedScale(operationMode)===value.scale,'Пуск скасовано: одиниці завдання ПЧ змінилися. Перевір завдання.');
+    const [reference] = await transport.read(2001,1);
+    check(registerWord(reference),'Пуск скасовано: не вдалося прочитати завдання RS.');
+    check(signed(reference)!==0,'Перед пуском задай ненульове завдання RS і натисни «Передати завдання».');
+    check(signed(reference)===value.word,'Пуск скасовано: завдання або напрямок у ПЧ відрізняються від введених. Натисни «Передати завдання» і повтори пуск.');
+  }
   await write(2000,controlWord|0x8000);
   return 'Команду «Пуск» підтверджено читанням. Перевір стан «Робота».';
 }
@@ -3658,6 +3904,7 @@ function showPlanOutcome(command,results,failure) {
     return item;
   }));
   const count = results.filter(row=>row.status==='confirmed').length;
+  showParameterProgress('Запис',results.filter(row=>row.status!=='pending').length,results.length);
   parameterFeedback('Підтверджено '+count+' із '+results.length+'. '+(failure?.message || 'План виконано.'),failure ? 'bad' : 'good');
 }
 async function handleParameterPlan(current,transport,command,checkpoint) {
@@ -3675,7 +3922,10 @@ async function handleParameterPlan(current,transport,command,checkpoint) {
       read:async address=>(await checkedTransport.read(address,1))[0],
       verifyTarget:command.restore ? ()=>verifyRestoreTarget(checkedTransport,command.restore) : undefined,
       execute:(value,onSend)=>executeDriveCommand(checkedTransport,{kind:'parameter',value},permitted,onSend),
-      onProgress:i=>parameterFeedback('Крок '+(i+1)+' із '+command.value.length+' · '+parameterCatalog.get(command.value[i].address).id)
+      onProgress:i=>{
+        showParameterProgress('Запис',i,command.value.length);
+        parameterFeedback('Крок '+(i+1)+' із '+command.value.length+' · '+parameterCatalog.get(command.value[i].address).id);
+      }
     });
     if (session && session!==current) return;
     if (failure?.code==='rs-denied' || failure?.writeRejected || results.some(row=>row.status==='unknown')) $('arm').checked = false;
@@ -3963,6 +4213,13 @@ function parameterFeedback(message,tone='') {
   $('parameterStatus').textContent = message;
   $('parameterStatus').dataset.tone = tone;
 }
+function showParameterProgress(operation,done,total) {
+  const bar = $('parameterProgressBar');
+  bar.max = total;
+  bar.value = done;
+  $('parameterProgressText').textContent = operation+' · '+Math.floor(done*100/total)+'% · '+done+' із '+total+' рег.';
+  $('parameterProgress').classList.add('has-progress');
+}
 function parameterEditSpec(address) {
   return session?.motorFormats.get(address)?.spec ?? parameterCatalog.get(address);
 }
@@ -4021,10 +4278,12 @@ function updateParameterControls() {
     scan.disabled = !canRead || Boolean(parameterGroupScan || parameterMapJob);
   }
   $('stopParameterScan').disabled = !parameterGroupScan;
+  $('stopParameterScan').hidden = !parameterGroupScan;
   const writable = canWriteParameters();
   $('writeAllParameters').disabled = !writable || !parameterDrafts.size;
   updateParameterMapControls();
   $('cancelParameterBatch').disabled = !parameterBatchActive || parameterBatchCancelled;
+  $('cancelParameterBatch').hidden = !parameterBatchActive;
   $('parameterDraftCount').textContent = parameterDrafts.size ? 'Змінено: '+parameterDrafts.size : '';
   for (const [address,{spec,input,button,note,formatButton}] of parameterRowNodes) {
     const motorContext=session?.motorFormats.get(address);
@@ -4103,6 +4362,7 @@ function renderParameters(section) {
     if (motorFormatAddresses.has(spec.address)) {
       formatButton=document.createElement('button');
       formatButton.type='button';
+      formatButton.className='motor-format-button';
       formatButton.textContent='Звірити масштаб';
       formatButton.setAttribute('aria-label','Звірити масштаб '+spec.id);
       formatButton.addEventListener('click',()=>reviewMotorFormat(catalogSpec));
@@ -4181,6 +4441,7 @@ function beginParameterWrites(changes,batch,restore=null) {
   parameterBatchCancelled = false;
   queuedCommand = {kind:'parameterPlan',value:changes,restore,batch};
   commandBusy = true;
+  showParameterProgress('Запис',0,changes.length);
   parameterFeedback('Перевірка стану перед записом…');
   updateControls();
   wakePoll?.();
@@ -4272,6 +4533,7 @@ function startParameterGroupScan(section) {
   const first = 40000+section.group*1000;
   const addresses = Array.from({length:255},(_,index)=>first+index+1);
   parameterGroupScan = {section,blocks:mapReadBlocks(addresses),words:new Map(),failed:new Map(),unavailable:0,errors:0,done:0};
+  showParameterProgress('Група '+section.group,0,addresses.length);
   groupScanFeedback('Група '+section.group+' · перевірено 0 із 255 адрес…');
   updateParameterControls();
   wakePoll?.();
@@ -4303,6 +4565,7 @@ async function readParameterGroupStep(current,transport) {
     for (let offset=0;offset<count;offset++) scan.failed.set(first+offset,message);
   }
   scan.done+=count;
+  showParameterProgress('Група '+scan.section.group,scan.done,255);
   if (!scan.blocks.length) finishParameterGroupScan(scan,false);
   else groupScanFeedback('Група '+scan.section.group+' · перевірено '+scan.done+' із 255 адрес…');
 }
@@ -4378,6 +4641,7 @@ function createParameterGroup(group,title) {
 }
 function initParameterPanel() {
   initParameterMap();
+  initParameterTabs();
   $('motorFormatForm').addEventListener('submit',event=>{
     event.preventDefault();
     if (event.submitter===$('confirmMotorFormat')) confirmMotorFormat();
@@ -4448,9 +4712,10 @@ function mapReadBlocks(addresses) {
   }
   return result;
 }
-function parameterMapFeedback(message,tone='') {
-  $('parameterMapStatus').textContent = message;
-  $('parameterMapStatus').dataset.tone = tone;
+function parameterMapFeedback(message,tone='',compare=false) {
+  const status = $(compare ? 'parameterTransferStatus' : 'parameterMapStatus');
+  status.textContent = message;
+  status.dataset.tone = tone;
 }
 function updateParameterMapControls() {
   const active = Boolean(parameterMapJob);
@@ -4458,6 +4723,7 @@ function updateParameterMapControls() {
   const available = Boolean(parameterMap);
   $('readParameterMap').disabled = !connected || active || commandBusy || Boolean(parameterGroupScan);
   $('stopParameterMap').disabled = !active;
+  $('stopParameterMap').hidden = !active;
   $('importParameterMap').disabled = active || commandBusy;
   $('saveParameterMap').disabled = !available;
   $('saveReadableMap').disabled = $('saveWordMap').disabled = !available;
@@ -4465,14 +4731,13 @@ function updateParameterMapControls() {
   $('restoreParameterMap').disabled = !parameterMapComparison?.changes.length || parameterMapComparison.reasons.length>0 ||
     parameterMapComparison.session!==session || !canWriteParameters();
   $('savePartialMap').disabled = !partialParameterMap;
+  $('savePartialMap').hidden = !partialParameterMap;
+  $('parameterExport').disabled = !available && !partialParameterMap;
   $('restoreMode').disabled = $('parameterMapVariant').disabled = active || commandBusy;
   if (parameterMap!==describedParameterMap) {
     describedParameterMap = parameterMap;
     renderParameterMapPreview();
-    const words = parameterWordIndex(parameterMap);
-    const writable = parameterMap.parameters.filter(({address,word})=>mapRestoreInput(address,word,id=>words.get(id))!==undefined).length;
-    $('parameterMapInfo').textContent = (parameterMap.origin==='offline'?'Офлайн-карта · ':'Карта ПЧ · ')+'у карті: '+parameterMap.parameters.length+' · мають підтверджений формат запису: '+writable+
-      ' · ПЗ (слово 0.51): '+(parameterMap.firmware ?? '—')+' · виконання: '+(parameterMap.variant ? parameterMap.variant+' В' : 'не вказано')+(parameterMap.complete ? '' : ' · неповне зчитування');
+    describeParameterMap();
   }
 }
 function startParameterMapRead(compare=false) {
@@ -4482,7 +4747,7 @@ function startParameterMapRead(compare=false) {
   const full=compare && $('restoreMode').value==='full';
   const entries = compare && !full ? parameterMap.parameters :
     Array.from({length:1530},(_,i)=>({address:41001+Math.floor(i/255)*1000+i%255})).filter(({address})=>mapAddressAllowed(address));
-  if (!entries.length) return parameterMapFeedback('У карті немає підтримуваних параметрів для відновлення.','bad');
+  if (!entries.length) return parameterMapFeedback('У карті немає підтримуваних параметрів для відновлення.','bad',compare);
   const entryAddresses = new Set(entries.map(item=>item.address));
   const dependencies = new Set();
   if (compare) for (const {address} of entries) {
@@ -4496,7 +4761,9 @@ function startParameterMapRead(compare=false) {
     blocks:[{first:firmwareAddress,count:1},...[...dependencies].map(first=>({first,count:1,context:true})),...mapReadBlocks([...entryAddresses])],
     slave:Number($('address').value),variant:Number($('parameterMapVariant').value) || null,createdAt:new Date().toISOString()
   };
-  parameterMapFeedback(compare ? 'Порівняння карти з ПЧ…' : 'Зчитування карти з ПЧ…');
+  $('stopParameterMap').textContent = compare ? 'Зупинити порівняння' : 'Зупинити зчитування';
+  showParameterProgress(compare ? 'Порівняння' : 'Зчитування',0,entries.length);
+  parameterMapFeedback(compare ? 'Порівняння карти з ПЧ…' : 'Зчитування карти з ПЧ…','',compare);
   updateParameterMapControls();
   wakePoll?.();
 }
@@ -4538,15 +4805,15 @@ async function readParameterMapStep(current,transport) {
       job.done+=count;
     }
   }
+  showParameterProgress(job.compare ? 'Порівняння' : 'Зчитування',job.done,job.entries.length);
   if (!job.blocks.length) finishParameterMapJob(job,false);
-  else parameterMapFeedback((job.compare ? 'Порівняно ' : 'Перевірено ') + job.done+' із '+job.entries.length+' регістрів…');
 }
 function finishParameterMapJob(job,cancelled) {
   parameterMapJob = null;
   if (job.compare) {
     if (cancelled) {
       updateParameterMapControls();
-      return parameterMapFeedback('Порівняння зупинено.');
+      return parameterMapFeedback('Порівняння зупинено.','',true);
     }
     return finishParameterMapComparison(job);
   }
@@ -4565,13 +4832,14 @@ function finishParameterMapJob(job,cancelled) {
     }
     parameterMapFeedback('Зчитано: '+job.words.size+' · відсутні регістри: '+job.unavailable+
       ' · не зчитано: '+captured.unread+(job.firmware===null ? ' · версію ПЗ не визначено' : '')+
-      (captured.complete ? '.' : '. Часткову карту можна скачати окремо.'),
+      (captured.complete ? '.' : '. Часткова карта доступна в меню «Експорт».'),
       captured.complete && job.firmware!==null ? 'good' : 'bad');
   } else parameterMapFeedback('Карту не зчитано. Перевір зв’язок із ПЧ.','bad');
   updateParameterMapControls();
 }
 function clearParameterMapComparison() {
   parameterMapComparison = null;
+  parameterMapFeedback('','',true);
   $('parameterCompatibility').textContent = '';
   $('parameterMapDiffList').replaceChildren();
   $('restoreSelection').replaceChildren();
@@ -4668,7 +4936,7 @@ function finishParameterMapComparison(job) {
     list.append(item);
   }
   $('parameterCompatibility').textContent = [...reasons,...warnings].join('. ');
-  parameterMapFeedback(detail,reasons.length ? 'bad' : 'good');
+  parameterMapFeedback(detail,reasons.length ? 'bad' : 'good',true);
   updateParameterMapControls();
 }
 function reviewParameterMapRestore() {
@@ -4677,7 +4945,7 @@ function reviewParameterMapRestore() {
   let changes=compare.changes;
   if(!compare.full){
     const selected=new Set([...$('restoreSelection').querySelectorAll('input:checked')].map(box=>Number(box.value)));
-    if(!selected.size) return parameterMapFeedback('Вибери параметри для перенесення.','bad');
+    if(!selected.size) return parameterMapFeedback('Вибери параметри для перенесення.','bad',true);
     try {
       const omitted=changes.filter(s=>!selected.has(s.address));
       for(const step of changes.filter(s=>selected.has(s.address))){
@@ -4690,7 +4958,7 @@ function reviewParameterMapRestore() {
         const port=plcPortContext(parameterCatalog.get(step.address),id=>compare.savedWords.get(id));
         if(port && !step.guards.some(([id,word])=>id===port.base && word===port.fn)) throw Error('Цільова функція ПЛК відрізняється.');
       }
-    } catch(error){return parameterMapFeedback(error.message,'bad');}
+    } catch(error){return parameterMapFeedback(error.message,'bad',true);}
   }
   const reminder = 'Звір шильдики ПЧ та двигуна перед підтвердженням запису.';
   confirmParameterWrites(changes,true,[compare.detail,...compare.warnings,reminder].join(' '),compare);
@@ -4896,13 +5164,24 @@ function downloadParameterMap(format,map=parameterMap) {
   link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function describeParameterMap() {
+  if (parameterMap) {
+    const words = parameterWordIndex(parameterMap);
+    const writable = parameterMap.parameters.filter(({address,word})=>mapRestoreInput(address,word,id=>words.get(id))!==undefined).length;
+    const description = (parameterMap.origin==='offline'?'Офлайн-карта · ':'Карта ПЧ · ')+'у карті: '+parameterMap.parameters.length+' · мають підтверджений формат запису: '+writable+
+      ' · ПЗ (слово 0.51): '+(parameterMap.firmware ?? '—')+' · виконання: '+(parameterMap.variant ? parameterMap.variant+' В' : 'не вказано')+(parameterMap.complete ? '' : ' · неповне зчитування');
+    $('parameterMapInfo').textContent = $('parameterTransferSource').textContent = description;
+    return;
+  }
+  $('parameterMapInfo').textContent = 'Зчитай карту з ПЧ або відкрий збережений JSON.';
+  $('parameterTransferSource').textContent = 'Спочатку відкрий або зчитай карту у вкладці «Карта параметрування».';
+}
 function initParameterMap() {
-  $('parameterMapInfo').textContent = 'JSON – резервна копія. Word – звіт за групами. CSV – таблиця для Excel.';
+  describeParameterMap();
   $('restoreMode').addEventListener('change',()=>{clearParameterMapComparison();updateParameterMapControls();});
   $('readParameterMap').addEventListener('click',()=>startParameterMapRead());
   $('compareParameterMap').addEventListener('click',()=>startParameterMapRead(true));
   $('restoreParameterMap').addEventListener('click',reviewParameterMapRestore);
-  $('savePartialMap').addEventListener('click',()=>downloadParameterMap('json',partialParameterMap));
   $('parameterMapVariant').addEventListener('change',()=>{
     if(session) session.device.variant=Number($('parameterMapVariant').value) || null;
     clearParameterMapComparison();
@@ -4911,9 +5190,13 @@ function initParameterMap() {
   $('stopParameterMap').addEventListener('click',()=>{
     if (parameterMapJob) finishParameterMapJob(parameterMapJob,true);
   });
-  $('saveParameterMap').addEventListener('click',()=>downloadParameterMap('json'));
-  $('saveReadableMap').addEventListener('click',()=>downloadParameterMap('csv'));
-  $('saveWordMap').addEventListener('click',()=>downloadParameterMap('docx'));
+  for (const [id,format] of [['saveParameterMap','json'],['saveWordMap','docx'],['saveReadableMap','csv'],['savePartialMap','json']]) {
+    $(id).addEventListener('click',()=>{
+      downloadParameterMap(format,id==='savePartialMap' ? partialParameterMap : parameterMap);
+      $('parameterExports').hidePopover();
+      $('parameterExport').focus();
+    });
+  }
   $('parameterMapPreview').addEventListener('toggle',renderParameterMapPreview);
   const fileInput = $('parameterMapFile');
   $('importParameterMap').addEventListener('click',()=>fileInput.click());
@@ -4933,6 +5216,29 @@ function initParameterMap() {
       parameterMapFeedback('Не вдалося відкрити карту. '+error.message,'bad');
     }
   };
+}
+
+function initParameterTabs() {
+  const tabs = [...$('driveParameters').querySelectorAll('[role="tab"]')];
+  const activate = active => {
+    for (const tab of tabs) {
+      const selected = tab===active;
+      tab.setAttribute('aria-selected',String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      $(tab.getAttribute('aria-controls')).hidden = !selected;
+    }
+  };
+  tabs.forEach((tab,index)=>{
+    tab.addEventListener('click',()=>activate(tab));
+    tab.addEventListener('keydown',event=>{
+      const next = {ArrowLeft:(index+tabs.length-1)%tabs.length,ArrowRight:(index+1)%tabs.length,
+        Home:0,End:tabs.length-1}[event.key];
+      if (next===undefined) return;
+      event.preventDefault();
+      activate(tabs[next]);
+      tabs[next].focus();
+    });
+  });
 }
 
 const resize = new ResizeObserver(() => requestPlots());
@@ -5353,7 +5659,7 @@ function showLastControlBlock(log) {
   const text=event ? 'Останнє блокування керування · '+clock(log.at(event.mono),true)+' · '+event.message : '';
   if ($('diagnosticControl').textContent!==text) $('diagnosticControl').textContent=text;
 }
-function updateDiagnostics() {
+function updateDiagnostics(force=false) {
   const log=diagnostics;
   showLastControlBlock(log);
   $('diagnosticSave').disabled=!log;
@@ -5374,7 +5680,7 @@ function updateDiagnostics() {
     ' · отримано '+(summary?.valid ?? 0)+'/'+(summary?.scheduled ?? 0)+' · останній успішний обмін '+stamp+
     ' · транзакцій успішно '+log.counters.ok+' · помилок '+errors;
   if (!$('diagnosticsPanel').open) return;
-  if (log.nextDetailUpdate>log.now() && !log.closed) return;
+  if (!force && log.nextDetailUpdate>log.now() && !log.closed) return;
   log.nextDetailUpdate=log.now()+500;
   const stats=durationStats(log.transactions.values());
   $('diagnosticStats').textContent=(stats ? 'Транзакції, мс · мін '+numberText(Math.round(stats.min))+' · сер '+Math.round(stats.mean)+
@@ -5387,7 +5693,9 @@ function updateDiagnostics() {
     ' '+(e.result || e.reason || '')+(e.tabWasHidden ? ' · вкладку було приховано' : '')+
     (e.exceptionCode ? ' ('+e.exceptionCode+')' : '')).join('\n');
 }
-$('diagnosticsPanel').addEventListener('toggle',updateDiagnostics);
+$('diagnosticsPanel').addEventListener('toggle',event=>{
+  if (event.currentTarget.open) updateDiagnostics(true);
+});
 $('diagnosticFrames').addEventListener('change',()=>{if(diagnostics) diagnostics.detail=$('diagnosticFrames').checked;});
 $('diagnosticRetry').addEventListener('click',()=>{
   if (!session?.diagnostics) return;
@@ -5667,7 +5975,7 @@ $('startConfirmForm').addEventListener('submit',event=>{
     commandFeedback('Пуск скасовано: умови керування змінилися. Перевір стан ПЧ і повтори дію.','bad');
     return;
   }
-  enqueueOperatorCommand('start',undefined,confirmation.clickedAt);
+  enqueueOperatorCommand('start',confirmation.value,confirmation.clickedAt);
 });
 $('stopDrive').addEventListener('click',() => requestCommand('stop'));
 $('resetFault').addEventListener('click',() => requestCommand('reset'));
