@@ -248,6 +248,23 @@
     <div class="row"><button id="applyInputs" type="button" disabled>Імітувати DI</button><button id="restoreInputs" type="button" disabled>Повернути фізичні DI</button></div>
   </details>
 </main>
+<dialog id="motorFormatDialog" aria-labelledby="motorFormatTitle" aria-describedby="motorFormatInfo">
+  <h2 id="motorFormatTitle">Звірка масштабу</h2>
+  <p id="motorFormatInfo"></p>
+  <form id="motorFormatForm" method="dialog">
+    <label>Поточне значення цього параметра на OP‑11
+      <input id="motorFormatShown" type="text" inputmode="decimal" required>
+    </label>
+    <label>Номінал самого перетворювача в тих самих одиницях
+      <input id="motorFormatRated" type="text" inputmode="decimal" required>
+    </label>
+    <p id="motorFormatError" class="feedback" role="status"></p>
+    <div class="row">
+      <button formnovalidate autofocus>Скасувати</button>
+      <button id="confirmMotorFormat" class="primary">Підтвердити масштаб</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="parameterBatchDialog" aria-labelledby="parameterBatchTitle">
   <form method="dialog">
     <h2 id="parameterBatchTitle">Підтвердити запис параметрів</h2>
@@ -278,7 +295,7 @@
   <p>Кнопка «Завантажити CSV» зберігає виміри з трендів. «Відкрити CSV / діагностику» показує збережений графік. У діагностичному JSON доступні час отримання кожного блока та причини пропусків. Після натискання «Пауза» та під час перегляду CSV колесо миші змінює масштаб часу. Перетягування графіка або повзунок переміщує вікно за часом. Поле «Вікно» задає тривалість видимого відрізка. Під час паузи виміри продовжують записуватися.</p>
   <h3>Джерела</h3>
   <p><a href="https://twerd.pl/wp-content/uploads/2025/02/dtr-mfc710-op11-en.pdf" target="_blank" rel="noopener">Інструкція TWERD MFC710 з панеллю OP‑11, редакція 8.1 (PDF, англійською)</a>. Розділ 13 – зв’язок RS, додаток A – точки PCH, додаток B – функції ПЛК, додаток C – параметри ПЧ.</p>
-  <p>Версія програми 0.1.0-beta.11</p>
+  <p>Версія програми 0.1.0-beta.13</p>
   <form method="dialog"><button>Закрити</button></form>
 </dialog>
 <dialog id="startConfirmDialog" aria-labelledby="startConfirmTitle" aria-describedby="startConfirmText">

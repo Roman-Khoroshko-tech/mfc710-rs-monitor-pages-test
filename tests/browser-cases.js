@@ -74,6 +74,56 @@
     while (parameterMapJob) await readParameterMapStep(current,drive);
     return parameterMapComparison;
   }
+  await test('Група 1 · підтверджені параметри двигуна записуються через редактор і зворотне читання',async()=>{
+    const drive=fakeDrive([[41002,1450],[41004,400],[41005,500],[41006,80]]);
+    const current=armDrive(drive);
+    const section=parameterGroupNodes.get(1);
+    try {
+      renderParameters(section);
+      const row=parameterRowNodes.get(41005);
+      equal(Boolean(row.input && !row.button.disabled),true);
+      row.input.value='49,5';
+      row.button.click();
+      $('confirmParameterBatch').click();
+      await handleCommand(current,drive);
+      equal(drive.writes,[[41005,495]]);
+      equal(parameterRowNodes.get(41005).value.textContent,numberText(49.5)+' Гц');
+      equal([41002,41004,41006].map(a=>Boolean(parameterCatalog.get(a).format)),[true,true,true]);
+    } finally {await stopSession();}
+  });
+  await test('Група 1 · звірений масштаб дозволяє запис лише в поточний двигун',async()=>{
+    const drive=fakeDrive([[40060,0],[41001,27],[41003,78]]);
+    const current=armDrive(drive);
+    const section=parameterGroupNodes.get(1);
+    try {
+      renderParameters(section);
+      parameterRowNodes.get(41001).formatButton.click();
+      equal($('motorFormatDialog').open,true);
+      $('motorFormatShown').value='2,7';
+      $('motorFormatRated').value='3';
+      $('confirmMotorFormat').click();
+      const row=parameterRowNodes.get(41001);
+      row.input.value='3,2';
+      row.button.click();
+      $('confirmParameterBatch').click();
+      await handleCommand(current,drive);
+      equal(drive.writes,[[41001,32]]);
+      row.input.value='7';
+      row.button.click();
+      equal(queuedCommand,null);
+      row.input.value='3,3';
+      row.button.click();
+      $('confirmParameterBatch').click();
+      drive.words.set(40060,1);
+      await handleCommand(current,drive);
+      equal(drive.writes,[[41001,32]]);
+      equal(mapRestoreInput(41001,33,()=>0),undefined);
+      await stopSession();
+      armDrive(drive);
+      renderParameters(section);
+      equal(parameterRowNodes.get(41001).input,undefined);
+    } finally {await stopSession();}
+  });
   await test('JSON v1 · невідомі, невикористані й літеральні слова зберігаються',()=>{
     const entries=[{address:41009,word:65535},{address:46001,word:8},{address:46003,word:65414},{address:46004,word:33}];
     const map=v1(entries);
@@ -186,17 +236,14 @@
   await test('Одиночний запис · передача лише підтвердженого слова та скасування до передачі',async()=>{
     const drive=fakeDrive([[45144,0],[46001,0],[46002,3]]);
     const current=armDrive(drive);
-    const confirm=window.confirm;
-    try {
-      window.confirm=()=>false;
-      queueParameterWrite(parameterCatalog.get(46002),{value:'11'});
-      equal(queuedCommand,null);
-      window.confirm=()=>true;
-      queueParameterWrite(parameterCatalog.get(46002),{value:'11'});
-      equal(drive.writes,[]);
-      await handleCommand(current,drive);
-      equal(drive.writes,[[46002,11]]);
-    } finally {window.confirm=confirm;}
+    queueParameterWrite(parameterCatalog.get(46002),{value:'11'});
+    $('parameterBatchDialog').querySelector('button[value=cancel]').click();
+    equal(queuedCommand,null);
+    queueParameterWrite(parameterCatalog.get(46002),{value:'11'});
+    equal(drive.writes,[]);
+    $('confirmParameterBatch').click();
+    await handleCommand(current,drive);
+    equal(drive.writes,[[46002,11]]);
   });
   await test('USB втрачено після передачі · непідтверджене слово і решта пакета',async()=>{
     const drive=fakeDrive([[45144,0],[46001,0],[46002,0]]);
@@ -416,6 +463,47 @@
       equal(positions(),before);
     } finally {await stopSession();}
   });
+  await test('RS · блокування і попередження стабільні під час короткої затримки опитування',async()=>{
+    const current=newSession('real');
+    const original=performance.now.bind(performance), start=original();
+    const wall=Date.now();
+    let now=start;
+    performance.now=()=>now;
+    current.diagnostics.utc=()=>wall+now-start;
+    const signals=[...selected.values()];
+    const block=statusNodes[flags.findIndex(flag=>flag.address===1073)];
+    const publish=words=>{
+      const cycle=current.diagnostics.begin(500);
+      cycle.blocks=[...words].map(([first,word])=>({first,count:1,end:now,result:'ok',words:[word]}));
+      record(Date.now(),words,signals,[],cycle);
+    };
+    try {
+      const initial=new Map([[1062,1],[1065,0],[1073,0],[1207,0]]);
+      publish(initial);
+      now+=1100;
+      ageReadings();
+      equal([block.dataset.on,$('warningDescription').textContent],['false','Немає активної події']);
+      equal(currentWord(1073),undefined);
+      equal(statusNodes[flags.findIndex(flag=>flag.address===1062)].dataset.on,'unknown');
+      now+=450;
+      ageReadings();
+      equal([block.dataset.on,$('warningDescription').textContent],['unknown','Немає даних']);
+      publish(new Map([[1065,1],[1073,65535],[1207,23]]));
+      equal(block.dataset.on,'true');
+      equal($('warningDescription').textContent.startsWith('Код 23'),true);
+      now+=1600;
+      ageReadings();
+      equal(currentWord(1207),undefined);
+      equal(block.dataset.on,'true');
+      equal($('warningDescription').textContent.startsWith('Код 23'),true);
+      publish(initial);
+      equal([block.dataset.on,$('warningDescription').textContent],['false','Немає активної події']);
+    } finally {
+      await stopSession();
+      performance.now=original;
+    }
+    equal([block.dataset.on,$('warningDescription').textContent],['unknown','Немає даних']);
+  });
   await test('UX-002 · геометрія під час аварії, пропуску, довгих повідомлень та зростання історії',async()=>{
     await stopSession();
     const current=newSession('demo'),signals=[...selected.values()],now=Date.now();
@@ -517,7 +605,7 @@
   await test('Каталог 668 параметрів і контроль інших знакових форматів',()=>{
     equal(range(0,6).map(group=>selectedParameterGroup(group).length),[61,84,81,71,74,105,192]);
     equal(catalog.length,512);
-    equal([...parameterCatalog.values()].filter(spec=>spec.format).length,252);
+    equal([...parameterCatalog.values()].filter(spec=>spec.format).length,276);
     for (const n of [137,150,154,155,157,164,165,166,168,174,186]) equal(decode(catalog[n],65414),-12.2);
     for (const n of [134,149,151,167,189]) {
       equal(decode(catalog[n],122),12.2);

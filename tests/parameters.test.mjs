@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import parameters from '../src/parameters.js';
 const {signed,physicalWord,minimumReferenceFrequency,plcPortContext,encodeParameter,
-  restoreInput,planParameterWrites,executeParameterPlan,verifyWords} = parameters;
+  restoreInput,planParameterWrites,executeParameterPlan,verifyWords,motorRatingFormat} = parameters;
 
 const int=(min,max)=>({min,max,divisor:1});
 function spec(address,format) {
@@ -18,6 +18,16 @@ function makePlan(drafts,words) {
   return planParameterWrites(catalog,drafts.map(([address,input])=>({address,input,expected:words.get(address)})),a=>words.get(a));
 }
 const initial=()=>new Map([[45144,0],[46001,0],[46002,0],[46003,0],[46004,0],[41030,12]]);
+
+test('Масштаб потужності та струму визначає звірена пара сире слово / показ OP‑11',()=>{
+  assert.deepEqual(motorRatingFormat(27,'2,7','3','кВт'),{min:0,max:6,divisor:10,unit:'кВт'});
+  assert.deepEqual(motorRatingFormat(78,'0.78','1','А'),{min:0,max:2,divisor:100,unit:'А'});
+  assert.deepEqual(motorRatingFormat(78,'7.8','5','А'),{min:0,max:10,divisor:10,unit:'А'});
+  assert.equal(motorRatingFormat(78,'0','5','А'),undefined);
+  assert.equal(motorRatingFormat(78,'7.8','3','А'),undefined);
+  assert.equal(motorRatingFormat(78,'78','50','А'),undefined);
+  assert.equal(motorRatingFormat(0,'0','5','А'),undefined);
+});
 
 test('Знак, фізична одиниця, межі й двостороннє перетворення формату 2.11',()=>{
   assert.deepEqual([0,32767,32768,65535].map(signed),[0,32767,-32768,-1]);

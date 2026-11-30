@@ -30,6 +30,17 @@ function physicalWord(format,word) {
   return (format.signed || format.min<0 ? signed(word) : word)/format.divisor;
 }
 
+function motorRatingFormat(word,shown,rated,unit) {
+  const positiveDecimal=value=>typeof value==='string' && /^[0-9]+(?:[.,][0-9]+)?$/.test(value) ?
+    Number(value.replace(',','.')) : NaN;
+  const observed=positiveDecimal(shown), rating=positiveDecimal(rated);
+  if (!Number.isInteger(word) || word<=0 || word>32767 || !(observed>0) || !(rating>0) || !Number.isFinite(rating)) return;
+  const divisor=[10,100].find(candidate=>Math.abs(observed*candidate-word)<1e-7);
+  if (!divisor || observed>2*rating) return;
+  const max=Math.min(Math.floor(2*rating*divisor+1e-7),32767)/divisor;
+  return {min:0,max,divisor,unit};
+}
+
 function plcFunctionAddress(spec) {
   if (spec?.group!==6 || spec.index<1 || spec.index>192) return undefined;
   return spec.address-(spec.index-1)%4;
@@ -167,5 +178,5 @@ async function executeParameterPlan(steps,{read,execute,permitted,verifyTarget,o
 
 if (typeof module!=='undefined') module.exports = {
   plcFunctions,lastWritablePlcFunction,signed,physicalWord,minimumReferenceFrequency,plcPortContext,encodeParameter,restoreInput,
-  planParameterWrites,executeParameterPlan,verifyWords
+  planParameterWrites,executeParameterPlan,verifyWords,motorRatingFormat
 };

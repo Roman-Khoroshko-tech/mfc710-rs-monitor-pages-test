@@ -53,7 +53,7 @@ test('Номери, групи й сторінки інструкції в єд�
   }
   assert.deepEqual(groups,[61,84,81,71,74,105,192]);
   assert.equal(new Set(pch.map(s=>s.address)).size,512);
-  assert.equal([...specs.values()].filter(s=>s.format).length,252);
+  assert.equal([...specs.values()].filter(s=>s.format).length,276);
   assert.equal(spec(40004).source.page,82);
   assert.equal(spec(40079).source.page,83);
   assert.equal(spec(41067).source.page,87);

@@ -4,8 +4,8 @@ const lightPalette = ['#007d71','#974b04','#235bb1','#a2266c','#526a02','#aa362e
 const traceColor = color => document.documentElement.dataset.theme==='light' ? lightPalette[palette.indexOf(color)] || color : color;
 const flags = [
   {address:1062,name:'Готовий'}, {address:1061,name:'Робота'},
-  {address:1063,event:'fault',codeAddress:1206}, {address:1065,event:'warning',codeAddress:1207},
-  {address:1073,name:'Блокування',alert:'warn'}
+  {address:1063,event:'fault',codeAddress:1206}, {address:1065,event:'warning',codeAddress:1207,displayGrace:true},
+  {address:1073,name:'Блокування',alert:'warn',displayGrace:true}
 ];
 // TWERD MFC710, редакція 7.4, таблиця 6.1.
 const eventDescriptions = {
@@ -98,16 +98,18 @@ let source = null;
 let sessionMode = null;
 let lastGood = null;
 let diagnostics = null;
-const diagnosticsVersion='0.1.0-beta.11';
+const diagnosticsVersion='0.1.0-beta.13';
 const fastControlWords = new Set([1040,1061,1062,1063,...range(2000,2006)]);
 const frequencyControlWords = new Set([1189,41020]);
 const commandMaxAge = 2500;
 let displayProfile;
-function readingIsFresh(address,reading) {
+function readingPeriod(reading) {
   const planned=reading?.period ?? session?.period ?? 500;
-  const period=Math.max(planned,Math.min(1.5*planned,reading?.actualPeriod || planned));
+  return Math.max(planned,Math.min(1.5*planned,reading?.actualPeriod || planned));
+}
+function readingIsFresh(address,reading) {
   return (!session?.diagnostics || reading?.generation===undefined || reading.generation===session.diagnostics.generation) &&
-    freshReading(reading,performance.now(),period,!slowPollAddresses.includes(address) && !displayIoAddresses.includes(address) &&
+    freshReading(reading,performance.now(),readingPeriod(reading),!slowPollAddresses.includes(address) && !displayIoAddresses.includes(address) &&
       (auxiliary.includes(address) || flags.some(f=>f.address===address)));
 }
 function measurementProfile(signals) {
@@ -295,21 +297,35 @@ function describeEvent(active,code) {
   if (code===undefined || code===0) return 'Активна подія · код недоступний';
   return 'Код '+code+' · '+(eventDescriptions[code] || 'Опис відсутній у таблиці 6.1');
 }
+function passiveIndicatorWord(address) {
+  const current=currentWord(address);
+  if (current!==undefined || session?.mode!=='real') return current;
+  const reading=latest.get(address);
+  if (!reading || reading.generation!==session.diagnostics.generation) return undefined;
+  // Briefly retain the last confirmed value for display only. Command checks still use currentWord.
+  if (freshReading({fresh:true,mono:reading.mono},performance.now(),Math.min(1000,readingPeriod(reading))))
+    return reading.raw ?? reading.value;
+}
+function updateFlagReadout(flag,i) {
+  const active=flag.displayGrace ? passiveIndicatorWord(flag.address) : currentWord(flag.address);
+  if (flag.event) {
+    const row=$(flag.event+'Row'), output=$(flag.event+'Description');
+    const code=flag.displayGrace && latest.get(flag.codeAddress)?.mono>=latest.get(flag.address)?.mono ?
+      passiveIndicatorWord(flag.codeAddress) : currentWord(flag.codeAddress);
+    const text=describeEvent(active,code);
+    if (row.dataset.active!==String(Boolean(active))) row.dataset.active=String(Boolean(active));
+    if (output.textContent!==text) output.textContent=text;
+    return;
+  }
+  const on=active===undefined ? 'unknown' : String(active!==0);
+  const node=statusNodes[i];
+  if (node.dataset.on===on) return;
+  node.dataset.on=on;
+  node.textContent=flag.name+' '+(on==='unknown' ? '?' : on==='true' ? '●' : '○');
+  node.title=on==='unknown' ? 'Стан невідомий' : on==='true' ? 'Активний' : 'Неактивний';
+}
 function updateReadouts() {
-  flags.forEach((flag,i) => {
-    if (flag.event) {
-      const active = currentWord(flag.address);
-      $(flag.event+'Row').dataset.active = String(Boolean(active));
-      $(flag.event+'Description').textContent = describeEvent(active,currentWord(flag.codeAddress));
-      return;
-    }
-    const reading = latest.get(flag.address);
-    const on = !readingIsFresh(flag.address,reading) ? 'unknown' : String(reading.value!==0);
-    const node = statusNodes[i];
-    node.dataset.on = on;
-    node.textContent = flag.name+' '+(on==='unknown' ? '?' : on==='true' ? '●' : '○');
-    node.title = on==='unknown' ? 'Стан невідомий' : on==='true' ? 'Активний' : 'Неактивний';
-  });
+  flags.forEach(updateFlagReadout);
   $('last').textContent = 'Останнє оновлення – '+(lastGood===null ? '—' : clock(lastGood));
   const mode = currentWord(2006);
   $('modeWord').textContent = mode===undefined ? '2006 · —' :
@@ -612,7 +628,7 @@ function newSession(mode,log=mode==='real' ? createSerialDiagnostics() : null) {
   discoveredParameters=new Map();
   settings=new Map();
   session = {mode,start:Date.now(),diagnostics,controlFailures:new Map(),controlEpoch:0,device:compatibilityProfile({model:'MFC710'}),
-    discovered:discoveredParameters,scales:settings};
+    discovered:discoveredParameters,scales:settings,motorFormats:new Map()};
   displayProfile=null;
   sessionMode = mode;
   stopRequested=false;
@@ -801,7 +817,7 @@ async function connect() {
     log.portState='open';
     complete();
     begin('streams');
-    source = new SerialRtu(port,unit,options.baudRate,message => stopSession(message),address=>Boolean(parameterCatalog.get(address)?.format));
+    source = new SerialRtu(port,unit,options.baudRate,message => stopSession(message),address=>Boolean(parameterEditSpec(address)?.format));
     complete();
   } catch (error) {
     const cancelled=stage==='requestPort' && error.name==='NotFoundError';
@@ -1023,7 +1039,7 @@ async function executeDriveCommand(transport,{kind,value},stillPermitted,onWrite
   const stopped = running===0 && !(modeWord&1);
   const noStart = stopped && startSignal===0 && !(controlWord&0x8000);
   if (kind==='parameter') {
-    const spec = parameterCatalog.get(value.address);
+    const spec = parameterEditSpec(value.address);
     check(spec?.format,'Параметр доступний лише для читання');
     check(noStart,'Зупини ПЧ та зніми всі команди пуску');
     const [overrides] = await transport.read(2003,1);
@@ -1403,10 +1419,12 @@ let pendingParameterAddress;
 let parameterGroupScan = null;
 const parameterDrafts = new Map();
 const parameterGroupNodes = new Map();
+const activeMotorAddress = 40060;
+const motorFormatAddresses = new Set([41001,41003]);
+let motorFormatReview = null;
 let parameterBatchCancelled = false;
 let parameterBatchActive = false;
-let reviewedParameterChanges = [];
-let reviewedParameterRestore = null;
+let reviewedParameterPlan = null;
 const parameterPageSize = 20;
 function parameterPchText(word,label) {
   const source = catalog[word];
@@ -1473,6 +1491,41 @@ function parameterFeedback(message,tone='') {
   $('parameterStatus').textContent = message;
   $('parameterStatus').dataset.tone = tone;
 }
+function parameterEditSpec(address) {
+  return session?.motorFormats.get(address)?.spec ?? parameterCatalog.get(address);
+}
+function reviewMotorFormat(spec) {
+  if (session?.mode!=='real' || commandBusy) return;
+  const word=cachedParameterWord(spec.address), motor=cachedParameterWord(activeMotorAddress);
+  if (!Number.isInteger(word) || !Number.isInteger(motor))
+    return parameterFeedback('Зчитай параметри сторінки й поточний номер двигуна перед звіркою масштабу.','bad');
+  motorFormatReview={session,spec,word,motor};
+  $('motorFormatTitle').textContent=spec.id+' · '+spec.name;
+  $('motorFormatInfo').textContent='Активний двигун '+motor+' · сире слово '+word+' · '+spec.displayFormat.unit;
+  $('motorFormatForm').reset();
+  $('motorFormatError').textContent='';
+  $('motorFormatDialog').showModal();
+}
+function confirmMotorFormat() {
+  const review=motorFormatReview;
+  if (!review || session!==review.session || commandBusy || cachedParameterWord(review.spec.address)!==review.word ||
+      cachedParameterWord(activeMotorAddress)!==review.motor) {
+    $('motorFormatError').textContent='Значення або сеанс змінилися. Закрий вікно та повтори зчитування.';
+    return;
+  }
+  const {spec,word,motor}=review;
+  const format=motorRatingFormat(word,$('motorFormatShown').value.trim(),$('motorFormatRated').value.trim(),spec.displayFormat.unit);
+  if (!format) {
+    $('motorFormatError').textContent='Потрібен ненульовий показ OP‑11, що відповідає сирому слову, і номінал самого перетворювача.';
+    return;
+  }
+  parameterDrafts.delete(spec.address);
+  session.motorFormats.set(spec.address,{spec:{...spec,format,displayFormat:undefined},motor});
+  $('motorFormatDialog').close();
+  renderParameters(parameterGroupNodes.get(spec.group));
+  parameterRowNodes.get(spec.address)?.input?.focus();
+  parameterFeedback('Масштаб '+spec.id+' звірено. Межа запису '+numberText(format.max)+' '+format.unit+'.','good');
+}
 function selectedParameterGroup(group) {
   return [...parameterCatalog.values(),...discoveredParameters.values()].filter(spec=>spec.group===group).sort((a,b)=>a.index-b.index);
 }
@@ -1501,9 +1554,13 @@ function updateParameterControls() {
   updateParameterMapControls();
   $('cancelParameterBatch').disabled = !parameterBatchActive || parameterBatchCancelled;
   $('parameterDraftCount').textContent = parameterDrafts.size ? 'Змінено: '+parameterDrafts.size : '';
-  for (const [address,{spec,input,button,note}] of parameterRowNodes) {
+  for (const [address,{spec,input,button,note,formatButton}] of parameterRowNodes) {
+    const motorContext=session?.motorFormats.get(address);
+    if (formatButton) formatButton.disabled=!canRead || cachedParameterWord(address)===undefined ||
+      cachedParameterWord(activeMotorAddress)===undefined;
     if (!input) continue;
-    const enabled = writable && parameterValues.get(address)?.word!==undefined;
+    const enabled = writable && parameterValues.get(address)?.word!==undefined &&
+      (!motorContext || cachedParameterWord(activeMotorAddress)===motorContext.motor);
     const draftPort = plcPortContext(spec,draftFunctionWord);
     const currentPort = plcPortContext(spec,cachedParameterWord);
     input.disabled = session?.mode!=='real' || commandBusy;
@@ -1527,7 +1584,8 @@ function renderParameters(section) {
   section.rendered = true;
   body.replaceChildren();
   for (const [address,{spec}] of parameterRowNodes) if (spec.group===group) parameterRowNodes.delete(address);
-  for (const spec of visibleParameters(section)) {
+  for (const catalogSpec of visibleParameters(section)) {
+    const spec=parameterEditSpec(catalogSpec.address) ?? catalogSpec;
     const row = body.insertRow();
     row.insertCell().textContent = spec.id;
     row.insertCell().textContent = spec.name;
@@ -1536,7 +1594,7 @@ function renderParameters(section) {
     row.insertCell().append(value);
     const edit = row.insertCell();
     const actions = row.insertCell();
-    let input,button,note;
+    let input,button,note,formatButton;
     if (spec.format) {
       const {options,min,max,unit,divisor} = spec.format;
       input = document.createElement(options ? 'select' : 'input');
@@ -1569,8 +1627,16 @@ function renderParameters(section) {
       button.setAttribute('aria-label','Записати параметр '+spec.id);
       button.addEventListener('click',()=>queueParameterWrite(spec,input));
       actions.append(button);
-    } else edit.textContent = 'Лише читання';
-    parameterRowNodes.set(spec.address,{spec,input,button,value,note});
+    } else edit.textContent = motorFormatAddresses.has(spec.address) ? 'Звір масштаб через OP‑11' : 'Лише читання';
+    if (motorFormatAddresses.has(spec.address)) {
+      formatButton=document.createElement('button');
+      formatButton.type='button';
+      formatButton.textContent='Звірити масштаб';
+      formatButton.setAttribute('aria-label','Звірити масштаб '+spec.id);
+      formatButton.addEventListener('click',()=>reviewMotorFormat(catalogSpec));
+      actions.append(formatButton);
+    }
+    parameterRowNodes.set(spec.address,{spec,input,button,value,note,formatButton});
   }
   const pages = Math.max(1,Math.ceil(selectedParameterGroup(group).length/parameterPageSize));
   pageLabel.textContent = (page+1)+' із '+pages;
@@ -1586,7 +1652,15 @@ function draftFunctionWord(address) {
 }
 function planDrafts(drafts) {
   const requests = [...drafts].map(([address,input])=>({address,input,expected:cachedParameterWord(address)}));
-  return planParameterWrites(parameterCatalog,requests,cachedParameterWord);
+  const changes=planParameterWrites({get:parameterEditSpec},requests,cachedParameterWord);
+  for (const step of changes) {
+    const context=session?.motorFormats.get(step.address);
+    if (!context) continue;
+    if (cachedParameterWord(activeMotorAddress)!==context.motor)
+      throw new Error('Активний двигун змінився або не зчитаний. Повтори звірку масштабу.');
+    step.guards.push([activeMotorAddress,context.motor]);
+  }
+  return changes;
 }
 function queueParameterWrite(spec,input) {
   if (!canWriteParameters()) return;
@@ -1609,24 +1683,19 @@ function confirmParameterWrites(changes,batch,summary='',restore=null) {
   const target = new Map(changes.map(entry=>[entry.address,entry.word]));
   const after = address=>target.has(address) ? target.get(address) : before(address);
   const review = changes.map(({address,expected,word})=>{
-    const spec = parameterCatalog.get(address);
+    const spec = parameterEditSpec(address);
     return spec.id+' · '+spec.name+': '+parameterText(spec,expected,before)+' → '+parameterText(spec,word,after);
   });
-  if (batch) {
-    reviewedParameterChanges = changes;
-    reviewedParameterRestore = restore;
-    $('parameterBatchSummary').textContent = summary;
-    const list = $('parameterBatchReview');
-    list.replaceChildren();
-    for (const line of review) {
-      const item = document.createElement('li');
-      item.textContent = line;
-      list.append(item);
-    }
-    $('parameterBatchDialog').showModal();
-  } else if (window.confirm('Записати зміни до ПЧ?\n\n'+review[0]+'\n\nПереконайся, що команди пуску знято з усіх джерел.')) {
-    beginParameterWrites(changes,false);
+  reviewedParameterPlan={changes,batch,restore};
+  $('parameterBatchSummary').textContent = summary;
+  const list = $('parameterBatchReview');
+  list.replaceChildren();
+  for (const line of review) {
+    const item = document.createElement('li');
+    item.textContent = line;
+    list.append(item);
   }
+  $('parameterBatchDialog').showModal();
 }
 function beginParameterWrites(changes,batch,restore=null) {
   if (!changes.length || !canWriteParameters() || (restore && restore!==parameterMapComparison)) {
@@ -1645,9 +1714,10 @@ function beginParameterWrites(changes,batch,restore=null) {
   wakePoll?.();
 }
 function resetParameterValues() {
+  motorFormatReview=null;
+  if ($('motorFormatDialog').open) $('motorFormatDialog').close();
   if ($('parameterBatchDialog').open) $('parameterBatchDialog').close();
-  reviewedParameterChanges = [];
-  reviewedParameterRestore = null;
+  reviewedParameterPlan=null;
   clearParameterMapComparison();
   $('parameterMapVariant').value = '';
   parameterReadGeneration++;
@@ -1680,7 +1750,8 @@ function queueParameterRead(refresh=[]) {
   const visible = [...parameterGroupNodes.values()].filter(section=>section.details.open)
     .flatMap(visibleParameters);
   const wanted = visible.flatMap(spec=>spec.group===6
-    ? [plcEnableAddress,plcFunctionAddress(spec),spec.address] : [spec.address])
+    ? [plcEnableAddress,plcFunctionAddress(spec),spec.address] :
+      motorFormatAddresses.has(spec.address) ? [activeMotorAddress,spec.address] : [spec.address])
     .filter(address=>address!==undefined && !parameterValues.has(address));
   const exact = pendingParameterAddress;
   parameterReadQueue = [
@@ -1835,6 +1906,14 @@ function createParameterGroup(group,title) {
 }
 function initParameterPanel() {
   initParameterMap();
+  $('motorFormatForm').addEventListener('submit',event=>{
+    event.preventDefault();
+    if (event.submitter===$('confirmMotorFormat')) confirmMotorFormat();
+    else $('motorFormatDialog').close();
+  });
+  $('motorFormatDialog').addEventListener('close',()=>{
+    if (!$('motorFormatDialog').open) motorFormatReview=null;
+  });
   parameterGroupTitles.forEach((title,group)=>createParameterGroup(group,title));
   $('driveParameters').addEventListener('toggle',()=>queueParameterRead());
   $('stopParameterScan').addEventListener('click',()=>{
@@ -1842,15 +1921,13 @@ function initParameterPanel() {
   });
   $('writeAllParameters').addEventListener('click',writeAllParameters);
   $('confirmParameterBatch').addEventListener('click',()=>{
-    const changes = reviewedParameterChanges;
-    const restore = reviewedParameterRestore;
-    reviewedParameterChanges = [];
-    reviewedParameterRestore = null;
+    const plan=reviewedParameterPlan;
+    reviewedParameterPlan=null;
     $('parameterBatchDialog').close();
-    beginParameterWrites(changes,true,restore);
+    if (plan) beginParameterWrites(plan.changes,plan.batch,plan.restore);
   });
   $('parameterBatchDialog').addEventListener('close',()=>{
-    if (!$('parameterBatchDialog').open) { reviewedParameterChanges = []; reviewedParameterRestore = null; }
+    if (!$('parameterBatchDialog').open) reviewedParameterPlan=null;
   });
   $('cancelParameterBatch').addEventListener('click',()=>{
     parameterBatchCancelled = true;
@@ -2865,6 +2942,8 @@ function ageReadings() {
     updateReadouts();
     if (![...selected.keys()].some(a=>currentWord(a)!==undefined)) status('Дані застаріли','bad','Очікування нового виміру.');
     updateDiagnostics();
+  } else {
+    flags.forEach((flag,i)=>{if (flag.displayGrace) updateFlagReadout(flag,i);});
   }
 }
 setInterval(ageReadings,500);
