@@ -12,7 +12,7 @@
 <body>
 <main>
   <header class="app-heading">
-    <div><h1>MFC710 RS Monitor</h1><small>Моніторинг і керування TWERD MFC710 · Modbus RTU</small></div>
+    <div><h1>MFC710 RS Monitor</h1><small>Моніторинг і керування TWERD MFC710 · Modbus RTU · Версія <span id="appVersion">1.00</span></small></div>
     <div class="row">
       <button id="help" class="topbar-button" type="button" title="Довідка" aria-label="Довідка" aria-haspopup="dialog" aria-controls="helpDialog">?</button>
       <a id="portal-home" class="topbar-button author-tools" href="https://roman-khoroshko-tech.github.io/" title="Інші інструменти автора" aria-label="Інші інструменти автора"><span aria-hidden="true">RK<span class="author-arrow">↗</span></span></a>
@@ -326,7 +326,7 @@
   <p>Кнопка «Завантажити CSV» зберігає виміри з трендів. «Відкрити CSV / діагностику» показує збережений графік. У діагностичному JSON доступні час отримання кожного блока та причини пропусків. Після натискання «Пауза» та під час перегляду CSV колесо миші змінює масштаб часу. Перетягування графіка або повзунок переміщує вікно за часом. Поле «Вікно» задає тривалість видимого відрізка. Під час паузи виміри продовжують записуватися.</p>
   <h3>Джерела</h3>
   <p><a href="https://twerd.pl/wp-content/uploads/2025/02/dtr-mfc710-op11-en.pdf" target="_blank" rel="noopener">Інструкція TWERD MFC710 з панеллю OP‑11, редакція 8.1 (PDF, англійською)</a>. Розділ 13 – зв’язок RS, додаток A – точки PCH, додаток B – функції ПЛК, додаток C – параметри ПЧ.</p>
-  <p>Версія програми 0.1.0-beta.13</p>
+  <p>Версія програми <span id="helpVersion"></span></p>
   <form method="dialog"><button>Закрити</button></form>
 </dialog>
 <dialog id="startConfirmDialog" aria-labelledby="startConfirmTitle" aria-describedby="startConfirmText">

@@ -98,7 +98,8 @@ let source = null;
 let sessionMode = null;
 let lastGood = null;
 let diagnostics = null;
-const diagnosticsVersion='0.1.0-beta.13';
+const appVersion=$('appVersion').textContent;
+$('helpVersion').textContent=appVersion;
 const fastControlWords = new Set([1040,1061,1062,1063,...range(2000,2006)]);
 const frequencyControlWords = new Set([1189,41020]);
 const commandMaxAge = 2500;
@@ -2950,7 +2951,7 @@ function diagnosticExport() {
       })};
   });
   const events=log.events.values();
-  return {format:'mfc710-rs-diagnostics',version:1,appVersion:diagnosticsVersion,session:log.id,
+  return {format:'mfc710-rs-diagnostics',version:1,appVersion,session:log.id,
     serial:log.serial,connection:{portState:log.portState,initialProbe:log.initialProbe},device:{model:'MFC710',firmware:log.firmware ?? null},
     clock:{monoOrigin:log.origin,utcOrigin:new Date(log.utcOrigin).toISOString(),unit:'ms'},
     csvChannels:log.monitoring ? [...sessionSignals.values()].map(s=>({address:s.address,unit:chartUnit(s)})) : [],

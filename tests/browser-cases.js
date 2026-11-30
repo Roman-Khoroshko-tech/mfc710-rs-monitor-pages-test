@@ -723,6 +723,9 @@
       summary.click();
       await opened;
       equal([panel.open,$('diagnosticSave').disabled,$('diagnosticRetry').disabled],[true,false,false]);
+      const version=$('appVersion').textContent.trim();
+      equal(Boolean(version),true);
+      equal([$('helpVersion').textContent,diagnosticExport().appVersion,diagnosticExport().version],[version,version,1]);
       equal(log.textContent.includes('session-open'),true);
       const before=log.getBoundingClientRect().toJSON();
       const checkbox=$('diagnosticFrames');
