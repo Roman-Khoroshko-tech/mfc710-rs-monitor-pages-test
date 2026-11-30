@@ -98,8 +98,9 @@ let source = null;
 let sessionMode = null;
 let lastGood = null;
 let diagnostics = null;
-const diagnosticsVersion='0.1.0-beta.10';
+const diagnosticsVersion='0.1.0-beta.11';
 const fastControlWords = new Set([1040,1061,1062,1063,...range(2000,2006)]);
+const frequencyControlWords = new Set([1189,41020]);
 const commandMaxAge = 2500;
 let displayProfile;
 function readingIsFresh(address,reading) {
@@ -125,6 +126,7 @@ let closing = false;
 let trimmed = false;
 let renderRequested = false;
 let queuedCommand = null;
+let startConfirmation = null;
 let commandBusy = false;
 let stopRequested = false;
 let wakePoll = null;
@@ -174,7 +176,8 @@ function updateControls(refreshParameters=true) {
   const armed = healthy && $('arm').checked && !commandBusy;
   const rsStart = Boolean(mode & 0x1000);
   const rsFrequency = Boolean(mode & 0x2000);
-  const scale = speedScale(currentWord(41020));
+  const operationMode = currentWord(41020);
+  const scale = speedScale(operationMode);
   const control = currentWord(2000);
   const diForce = currentWord(2003);
   const running = currentWord(1061), ready = currentWord(1062), fault = currentWord(1063);
@@ -205,29 +208,35 @@ function updateControls(refreshParameters=true) {
   if (log?.monitoring) {
     const addresses=[1040,2004,2006].filter(address=>currentWord(address)===undefined);
     const startMissing=[1061,1062,1063,2000,2003].filter(address=>currentWord(address)===undefined);
-    const failure=[...addresses,...startMissing].map(address=>session?.controlFailures.get(address)).find(Boolean);
+    const frequencyMissing=rsFrequency && !(mode&0xc000) ?
+      (operationMode===undefined ? [41020] : scale===10 && limit===undefined ? [1189] : []) : [];
+    const missing=[...addresses,...startMissing,...frequencyMissing];
+    const failure=missing.map(address=>session?.controlFailures.get(address)).find(Boolean);
     const reason=!session ? 'disconnected' : commandBusy ? 'command-pending' : rsPermission===0 ? 'rs-denied' :
       addresses.length ? (failure ? 'control-data-missing' : 'control-data-stale') :
       !rsStart ? 'other-start-source' : !$('arm').checked ? 'operator-disarmed' :
       startMissing.length ? (failure ? 'control-data-missing' : 'control-data-stale') :
-      $('startDrive').disabled ? 'start-interlock' : 'ready';
+      frequencyMissing.length ? 'frequency-data-unavailable' : $('startDrive').disabled ? 'start-interlock' : 'ready';
     const state={start:!$('startDrive').disabled,stop:!$('stopDrive').disabled,frequency:!$('setFrequency').disabled,
-      reason,addresses:[...addresses,...startMissing]};
+      reason,addresses:missing};
     const previous=log.controlState;
     if (JSON.stringify(previous)!==JSON.stringify(state)) {
       log.controlState=state;
       log.controlTransitions=(log.controlTransitions || 0)+1;
-      const affected=reason==='control-data-missing' || reason==='control-data-stale';
-      const wasAffected=previous?.reason==='control-data-missing' || previous?.reason==='control-data-stale';
+      const blockedReasons=['control-data-missing','control-data-stale','frequency-data-unavailable'];
+      const affected=blockedReasons.includes(reason);
+      const wasAffected=blockedReasons.includes(previous?.reason);
       const blockedMs=!affected && wasAffected ? log.now()-log.controlBlockedAt : undefined;
-      const message=affected ? (stopContext.textContent || 'Пуск через RS очікує свіжих даних ПЧ.') :
+      const message=reason==='frequency-data-unavailable' ? 'Передача завдання очікує свіжих даних про режим або межу частоти.' :
+        affected ? (stopContext.textContent || 'Пуск через RS очікує свіжих даних ПЧ.') :
         reason==='disconnected' ? 'З’єднання з ПЧ закрито.' :
         reason==='command-pending' ? 'Команда очікує передачі або підтвердження.' : stopContext.textContent;
       const transaction=affected && failure || log.lastTransaction;
       const event=log.controlEvent('control-state',{previous,state,reason,addresses:state.addresses,message,blockedMs,
         tx:transaction?.tx,first:transaction?.first,result:transaction?.result});
       if (affected && !wasAffected) log.controlBlockedAt=event.mono;
-      if ((affected && !wasAffected && (previous?.start || previous?.stop)) || reason==='rs-denied') log.lastControlBlock=event;
+      if ((affected && !wasAffected && (previous?.start || previous?.stop || previous?.frequency)) ||
+          reason==='rs-denied') log.lastControlBlock=event;
       showLastControlBlock(log);
     }
   }
@@ -842,6 +851,8 @@ async function stopSession(message) {
     tx:log.lastTransaction?.tx});
   source = null;
   session = null;
+  startConfirmation=null;
+  if ($('startConfirmDialog').open) $('startConfirmDialog').close();
   const abandonedPlan = queuedCommand?.kind==='parameterPlan' ? queuedCommand : null;
   queuedCommand = null;
   commandBusy = false;
@@ -952,8 +963,16 @@ function requestCommand(kind,value) {
   const button = {start:'startDrive',stop:'stopDrive',reset:'resetFault',frequency:'setFrequency',pid:'setPid',
     channel:'switchChannel',block:'setBlock',unblock:'clearBlock',force:'applyForce',inputs:'applyInputs',restore:'restoreInputs'}[kind];
   if ($(button).disabled) return;
-  if (kind==='start' && !window.confirm(session.mode==='demo' ? 'Імітувати пуск насоса?' :
-    'Подати ПУСК на MFC710 (адреса '+$('address').value+')? Переконайся, що механізм готовий до пуску.')) return;
+  if (kind==='start') {
+    const dialog=$('startConfirmDialog');
+    if (dialog.open) return;
+    session.diagnostics?.checkClock();
+    startConfirmation={session,clickedAt,generation:session.diagnostics?.generation,controlEpoch:session.controlEpoch};
+    $('startConfirmText').textContent=session.mode==='demo' ? 'Імітувати пуск насоса?' :
+      'Подати ПУСК на MFC710 (адреса '+$('address').value+')? Переконайся, що механізм готовий до пуску.';
+    dialog.showModal();
+    return;
+  }
   if (kind==='reset' && !window.confirm(session.mode==='demo' ? 'Скинути імітовану аварію?' :
     'Скинути аварію MFC710? Підтвердь, що причину усунено й команду пуску знято.')) return;
   const confirmation = {
@@ -962,6 +981,9 @@ function requestCommand(kind,value) {
     unblock:'Зняти RS-блокування? Підтвердь, що штатні команди пуску зняті.'
   }[kind];
   if (confirmation && !window.confirm(confirmation)) return;
+  enqueueOperatorCommand(kind,value,clickedAt);
+}
+function enqueueOperatorCommand(kind,value,clickedAt) {
   queuedCommand = operatorCommand(kind,value,clickedAt);
   commandBusy = true;
   commandFeedback('Перевірка дозволів і стану…');
@@ -1225,8 +1247,7 @@ async function handleCommand(current,transport,checkpoint) {
       result = command.kind==='stop' && sim.block ? 'Демо: команду пуску знято, RS-блокування активне.' :
         command.kind==='unblock' ? 'Демо: RS-блокування знято.' : 'Команду виконано в деморежимі.';
     } else {
-      if (kind!=='stop' && (![1040,2004,2006].every(address=>currentWord(address)!==undefined) || currentWord(1040)===0))
-        throw new RtuError('interlock','Команду скасовано: відсутній актуальний дозвіл або стан ПЧ.');
+      // The serialized FC03 preflight is authoritative; the older UI snapshot can age while the command waits.
       result = await executeDriveCommand(transport,command,stillPermitted,()=>{
         checkCommandAge();
         writeAttempted = command.writeAttempted = true;
@@ -1284,17 +1305,19 @@ async function pollOnce(current,transport) {
         if (block.phase==='probe') return;
         let updated=false, failed=false;
         for (let address=block.first;address<block.first+block.count;address++) {
-          if (!fastControlWords.has(address)) continue;
+          const critical=fastControlWords.has(address);
+          if (!critical && !frequencyControlWords.has(address)) continue;
           updated=true;
           const word=block.words?.[address-block.first];
           if (Number.isInteger(word) && word>=0 && word<=65535) {
             current.controlFailures.delete(address);
             latest.set(address,{raw:word,value:word,fresh:true,mono:block.end,time:log.at(block.end),
-              period:cycle.period,actualPeriod:cycle.interval,generation:cycle.generation});
+              period:deferred.has(address) ? slowPollMaxAge : cycle.period,
+              actualPeriod:cycle.interval,generation:cycle.generation});
           } else {
             if (latest.has(address)) latest.get(address).fresh=false;
             current.controlFailures.set(address,block);
-            failed=true;
+            failed ||= critical;
           }
         }
         if (failed) current.controlEpoch++;
@@ -1303,8 +1326,9 @@ async function pollOnce(current,transport) {
     if (session!==current) return;
     words=result.words;
     ioError=result.ioError;
-    if (words.has(1040) && words.has(2006))
-      retained=[...deferred].filter(address=>[undefined,'not-scheduled'].includes(sampleBlock(cycle,address)?.result));
+    const controlRead=words.has(1040) && words.has(2006);
+    retained=[...deferred].filter(address=>(controlRead || frequencyControlWords.has(address)) &&
+      [undefined,'not-scheduled'].includes(sampleBlock(cycle,address)?.result));
     if (cycle.reason==='consecutive-errors' || ioError) current.controlEpoch++;
   }
   const ended = performance.now();
@@ -1330,6 +1354,7 @@ async function run(current) {
   const log=current.diagnostics;
   while (session===current) {
     if (queuedCommand) {
+      const kind=queuedCommand.kind;
       if(log) { log.phase='command'; log.event('command-start',{kind:queuedCommand.kind}); }
       try {
         await handleCommand(current,transport,async()=>{
@@ -1340,7 +1365,7 @@ async function run(current) {
         });
       }
       finally { if(log) { log.event('command-end');log.phase='idle'; } }
-      current.nextSlowRead = 0;
+      if (kind==='parameterPlan') current.nextSlowRead = 0;
     }
     if (session!==current) return;
     if(queuedCommand) continue;
@@ -3078,6 +3103,21 @@ $('arm').addEventListener('change',() => {
   updateControls();
 });
 $('startDrive').addEventListener('click',() => requestCommand('start'));
+$('startConfirmDialog').addEventListener('cancel',()=>{startConfirmation=null;});
+$('startConfirmForm').addEventListener('submit',event=>{
+  event.preventDefault();
+  const confirmation=startConfirmation;
+  startConfirmation=null;
+  $('startConfirmDialog').close();
+  if (event.submitter!==$('confirmDriveStart') || !confirmation) return;
+  session?.diagnostics?.checkClock();
+  if (session!==confirmation.session || commandBusy || !$('arm').checked ||
+      session.diagnostics?.generation!==confirmation.generation || session.controlEpoch!==confirmation.controlEpoch) {
+    commandFeedback('Пуск скасовано: умови керування змінилися. Перевір стан ПЧ і повтори дію.','bad');
+    return;
+  }
+  enqueueOperatorCommand('start',undefined,confirmation.clickedAt);
+});
 $('stopDrive').addEventListener('click',() => requestCommand('stop'));
 $('resetFault').addEventListener('click',() => requestCommand('reset'));
 $('frequency').addEventListener('invalid',event=>{

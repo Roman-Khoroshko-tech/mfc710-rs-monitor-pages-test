@@ -635,19 +635,114 @@
     } finally { await stopSession(); }
   });
 
+  await test('RS · підтвердження пуску залишає опитування активним',async()=>{
+    const drive=fakeDrive([[2004,0x3001],[2001,200]]);
+    const current=armDrive(drive);
+    current.diagnostics.probe=false;
+    const confirm=window.confirm;
+    let nativePrompts=0;
+    window.confirm=()=>{nativePrompts++;return false;};
+    try {
+      $('startDrive').click();
+      equal(nativePrompts,0);
+      equal($('startConfirmDialog').open,true);
+      equal(queuedCommand,null);
+      await pollOnce(current,drive);
+      equal(history.length,1);
+      equal(drive.writes,[]);
+      current.controlEpoch++;
+      $('confirmDriveStart').click();
+      equal(queuedCommand,null);
+      equal($('commandResult').textContent.includes('умови керування змінилися'),true);
+      $('startDrive').click();
+      $('confirmDriveStart').click();
+      await handleCommand(current,drive);
+      equal(drive.writes,[[2000,0x8000]]);
+    } finally { window.confirm=confirm; await stopSession(); }
+  });
+
+  await test('RS · після старіння кешу підтверджена команда проходить свіжу перевірку',async()=>{
+    const reads=[];
+    const drive=fakeDrive([[2004,0x3001],[41020,0],[1189,500]],first=>reads.push(first));
+    const current=armDrive(drive);
+    try {
+      requestCommand('frequency',20);
+      latest.get(1040).mono-=3000;
+      equal(currentWord(1040),undefined);
+      await handleCommand(current,drive);
+      equal(reads.slice(0,2),[1037,2004]);
+      equal(drive.writes,[[2001,200]]);
+    } finally { await stopSession(); }
+  });
+
+  await test('RS · актуальна заборона ПЧ блокує пуск після підтвердження',async()=>{
+    const drive=fakeDrive([[2004,0x3001],[2001,200]]);
+    const current=armDrive(drive);
+    try {
+      $('startDrive').click();
+      $('confirmDriveStart').click();
+      latest.get(1040).mono-=3000;
+      drive.words.set(1040,0);
+      await handleCommand(current,drive);
+      equal(drive.writes,[]);
+      equal($('arm').checked,false);
+      equal($('commandResult').textContent.includes('ПЧ не дозволяє керування RS'),true);
+    } finally { await stopSession(); }
+  });
+
+  await test('RS · завдання не блимає після отримання свіжої межі частоти',async()=>{
+    const drive=fakeDrive([[2004,0x3001],[41020,0],[1189,500]]);
+    const current=armDrive(drive);
+    current.diagnostics.probe=false;
+    const original=performance.now.bind(performance), start=original();
+    let now=start, enabled;
+    performance.now=()=>now;
+    try {
+      for (const reading of latest.values()) Object.assign(reading,{mono:start-650,period:350,actualPeriod:450});
+      latest.get(41020).period=3000;
+      const read=drive.read.bind(drive);
+      drive.read=async(first,count)=>{
+        now+=50;
+        if(first===40004) {
+          ageReadings();
+          enabled=!$('setFrequency').disabled;
+        }
+        return read(first,count);
+      };
+      await pollOnce(current,drive);
+      equal(enabled,true);
+    } finally { performance.now=original; await stopSession(); }
+  });
+
+  await test('RS · команда частоти не запускає позачерговий повільний цикл',async()=>{
+    const drive=fakeDrive([[2004,0x3001],[41020,0],[1189,500]]);
+    const current=armDrive(drive);
+    current.diagnostics.probe=false;
+    current.nextSlowRead=performance.now()+3000;
+    const wait=waitForPoll;
+    source={...drive,close:async()=>{}};
+    try {
+      requestCommand('frequency',20);
+      waitForPoll=()=>stopSession();
+      await run(current);
+      equal(drive.writes,[[2001,200]]);
+      const reads=diagnosticExport().events.filter(e=>e.type==='transaction' && e.phase==='poll');
+      equal(reads.some(e=>e.first===1001),false);
+    } finally { waitForPoll=wait; await stopSession(); }
+  });
+
   await test('RS · прострочений пуск відхиляється без запису та повтору',async()=>{
     const drive=fakeDrive([[2004,0x3001],[2001,200]]);
     const current=armDrive(drive);
-    const confirm=window.confirm;
-    window.confirm=()=>true;
     try {
       requestCommand('start');
+      $('confirmDriveStart').click();
       queuedCommand.queuedAt-=3000;
       await handleCommand(current,drive);
       equal(drive.writes,[]);
       equal(queuedCommand,null);
       equal($('commandResult').textContent.includes('прострочено'),true);
-    } finally { window.confirm=confirm; await stopSession(); }
+    } finally { await stopSession(); }
   });
 
   await test('RS · завдання під час FC03 має пріоритет над наступними повільними читаннями',async()=>{
@@ -692,11 +787,10 @@
       if(failed && (first===1037 || first===1061)) throw new RtuError('timeout','Макет');
     });
     const current=armDrive(drive);
-    const confirm=window.confirm;
-    window.confirm=()=>true;
     current.diagnostics.probe=false;
     try {
       requestCommand('start');
+      $('confirmDriveStart').click();
       await pollOnce(current,drive);
       equal([$('startDrive').disabled,$('stopDrive').disabled],[true,true]);
       failed=false;
@@ -706,7 +800,7 @@
       equal(queuedCommand,null);
       equal([$('startDrive').disabled,$('stopDrive').disabled],[false,false]);
       equal($('commandResult').textContent.includes('втрачено актуальний стан'),true);
-    } finally { window.confirm=confirm; await stopSession(); }
+    } finally { await stopSession(); }
   });
 
   await test('D7 · застарілий дозвіл RS не приймається',()=>{
