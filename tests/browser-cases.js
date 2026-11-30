@@ -587,6 +587,128 @@
     equal(parseTrendCsv(previousCsv).points[0].values.get(40004),0);
   });
 
+  await test('RS · дані керування оновлюються під час повільного читання',async()=>{
+    const drive=fakeDrive([[2004,0x3001]]);
+    const current=armDrive(drive);
+    current.diagnostics.probe=false;
+    const original=performance.now.bind(performance), start=original();
+    let now=start;
+    performance.now=()=>now;
+    try {
+      let duringSlowRead;
+      for (const reading of latest.values()) Object.assign(reading,{mono:start-550,period:350,actualPeriod:450});
+      const read=drive.read.bind(drive);
+      drive.read=async(first,count)=>{
+        now+=50;
+        if(first===1001) {
+          ageReadings();
+          duringSlowRead=[$('startDrive').disabled,$('stopDrive').disabled,$('stopContext').textContent];
+        }
+        return read(first,count);
+      };
+      await pollOnce(current,drive);
+      equal(duringSlowRead,[false,false,'']);
+    } finally { performance.now=original; await stopSession(); }
+  });
+
+  await test('RS · свіжі дані, втрата передумови та журнал відновлення',async()=>{
+    let failure;
+    const drive=fakeDrive([[2004,0x3001]],first=>{if(first===failure) throw new RtuError('timeout','Макет');});
+    const current=armDrive(drive);
+    current.diagnostics.probe=false;
+    try {
+      await pollOnce(current,drive);
+      failure=40004;
+      await pollOnce(current,drive);
+      equal([$('startDrive').disabled,$('stopDrive').disabled],[false,false]);
+      failure=1037;
+      await pollOnce(current,drive);
+      equal([$('startDrive').disabled,$('stopDrive').disabled],[true,true]);
+      failure=undefined;
+      await pollOnce(current,drive);
+      equal([$('startDrive').disabled,$('stopDrive').disabled],[false,false]);
+      const transitions=diagnosticExport().control.events.filter(e=>e.type==='control-state');
+      const lost=transitions.find(e=>e.reason==='control-data-missing');
+      equal(Boolean(lost && lost.tx && lost.addresses.includes(1040)),true);
+      equal(Boolean(transitions.at(-1).blockedMs>=0),true);
+      equal($('diagnosticControl').textContent.includes('свіжих'),true);
+    } finally { await stopSession(); }
+  });
+
+  await test('RS · прострочений пуск відхиляється без запису та повтору',async()=>{
+    const drive=fakeDrive([[2004,0x3001],[2001,200]]);
+    const current=armDrive(drive);
+    const confirm=window.confirm;
+    window.confirm=()=>true;
+    try {
+      requestCommand('start');
+      queuedCommand.queuedAt-=3000;
+      await handleCommand(current,drive);
+      equal(drive.writes,[]);
+      equal(queuedCommand,null);
+      equal($('commandResult').textContent.includes('прострочено'),true);
+    } finally { window.confirm=confirm; await stopSession(); }
+  });
+
+  await test('RS · завдання під час FC03 має пріоритет над наступними повільними читаннями',async()=>{
+    const originalBaud=$('baud').value;
+    try {
+      for (const baud of ['9600','19200','38400','57600']) {
+        $('baud').value=baud;
+        const reads=[];
+        const drive=fakeDrive([[2004,0x3001],[41020,0],[1189,500]],(first)=>reads.push(first));
+        const current=armDrive(drive);
+        current.diagnostics.probe=false;
+        const read=drive.read.bind(drive);
+        let enabled;
+        drive.read=async(first,count)=>{
+          if (first===1001) {
+            await Promise.resolve();
+            enabled=!$('setFrequency').disabled;
+            requestCommand('frequency',20);
+          }
+          return read(first,count);
+        };
+        try {
+          await pollOnce(current,drive);
+          equal(enabled,true);
+          equal(reads.slice(-1),[1001]);
+          await handleCommand(current,drive);
+          equal(drive.writes,[[2001,200]]);
+          const events=diagnosticExport().control.events;
+          const queued=events.find(e=>e.type==='operator-queued');
+          const sent=events.find(e=>e.type==='operator-send');
+          const verified=events.find(e=>e.type==='operator-confirmed');
+          equal([sent.requestId,verified.requestId],[queued.seq,queued.seq]);
+          equal(verified.clickedMs>=sent.clickedMs,true);
+        } finally { await stopSession(); }
+      }
+    } finally { $('baud').value=originalBaud; }
+  });
+
+  await test('RS · команда з черги скасовується після помилки, навіть якщо дані вже відновлено',async()=>{
+    let failed=true;
+    const drive=fakeDrive([[2004,0x3001],[2001,200]],first=>{
+      if(failed && (first===1037 || first===1061)) throw new RtuError('timeout','Макет');
+    });
+    const current=armDrive(drive);
+    const confirm=window.confirm;
+    window.confirm=()=>true;
+    current.diagnostics.probe=false;
+    try {
+      requestCommand('start');
+      await pollOnce(current,drive);
+      equal([$('startDrive').disabled,$('stopDrive').disabled],[true,true]);
+      failed=false;
+      await pollOnce(current,drive);
+      await handleCommand(current,drive);
+      equal(drive.writes,[]);
+      equal(queuedCommand,null);
+      equal([$('startDrive').disabled,$('stopDrive').disabled],[false,false]);
+      equal($('commandResult').textContent.includes('втрачено актуальний стан'),true);
+    } finally { window.confirm=confirm; await stopSession(); }
+  });
+
   await test('D7 · застарілий дозвіл RS не приймається',()=>{
     newSession('real');
     latest.set(1040,{raw:1,fresh:true,mono:performance.now()-30000,time:Date.now()-30000,period:500});

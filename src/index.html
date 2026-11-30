@@ -36,6 +36,7 @@
       <summary>Діагностика RS-485</summary>
       <p id="diagnosticHealth" class="hint readout-slot">Очікування сеансу RS-485.</p>
       <p id="diagnosticStats" class="hint readout-slot"></p>
+      <p id="diagnosticControl" class="hint readout-slot" aria-label="Останнє блокування керування"></p>
       <div class="row">
         <label><input id="diagnosticFrames" type="checkbox"> Записувати байти TX/RX</label>
         <button type="button" id="diagnosticRetry" disabled>Повторно перевірити адреси</button>
@@ -277,7 +278,7 @@
   <p>Кнопка «Завантажити CSV» зберігає виміри з трендів. «Відкрити CSV / діагностику» показує збережений графік. У діагностичному JSON доступні час отримання кожного блока та причини пропусків. Після натискання «Пауза» та під час перегляду CSV колесо миші змінює масштаб часу. Перетягування графіка або повзунок переміщує вікно за часом. Поле «Вікно» задає тривалість видимого відрізка. Під час паузи виміри продовжують записуватися.</p>
   <h3>Джерела</h3>
   <p><a href="https://twerd.pl/wp-content/uploads/2025/02/dtr-mfc710-op11-en.pdf" target="_blank" rel="noopener">Інструкція TWERD MFC710 з панеллю OP‑11, редакція 8.1 (PDF, англійською)</a>. Розділ 13 – зв’язок RS, додаток A – точки PCH, додаток B – функції ПЛК, додаток C – параметри ПЧ.</p>
-  <p>Версія програми 0.1.0-beta.9</p>
+  <p>Версія програми 0.1.0-beta.10</p>
   <form method="dialog"><button>Закрити</button></form>
 </dialog>
 <dialog id="trendFileDialog" aria-labelledby="trendFileTitle">

@@ -32,6 +32,7 @@ class SessionDiagnostics {
     this.origin=now();
     this.utcOrigin=utc();
     this.events=new RecentBuffer(2048);
+    this.controlEvents=new RecentBuffer(128);
     this.frames=new RecentBuffer(128);
     this.transactions=new RecentBuffer(256);
     this.durations=new RecentBuffer(256);
@@ -49,6 +50,11 @@ class SessionDiagnostics {
   event(type,fields={}) {
     const event={seq:++this.seq,cycle:this.cycle,mono:this.now(),type,...fields};
     this.events.push(event);
+    return event;
+  }
+  controlEvent(type,fields) {
+    const event=this.event(type,fields);
+    this.controlEvents.push(event);
     return event;
   }
   checkClock() {
@@ -137,7 +143,8 @@ class RegisterIsolation {
 }
 
 // Спершу всі штатні блоки. Розбір винятку 02 продовжується з наступного циклу.
-async function collectPoll(log,cycle,transport,makePlan,signals,active,priorityPending=()=>false) {
+async function collectPoll(log,cycle,transport,makePlan,signals,active,priorityPending=()=>false,
+  onBlock=()=>{},deferPending=()=>false) {
   const isolation=log.isolation, words=new Map();
   log.inFlight={cycle,signals,words};
   const queued=isolation.pending.length;
@@ -180,6 +187,7 @@ async function collectPoll(log,cycle,transport,makePlan,signals,active,priorityP
         else log.counters.invalid++;
       }
     }
+    onBlock(block,words);
     return block;
   };
   let planned=[];
@@ -192,12 +200,13 @@ async function collectPoll(log,cycle,transport,makePlan,signals,active,priorityP
     for (const range of isolation.plan(planned)) {
       if(priorityPending()){stopped='priority-command';break;}
       if (!active() || ioError || misses>=2) break;
+      if (deferPending(range)) continue;
       await read(range,'poll');
     }
     if (misses>=2) stopped='consecutive-errors';
     const allowance=Math.min(120,Math.max(30,cycle.period*.2));
     const deadline=Math.min(cycle.start+cycle.period,log.now()+allowance);
-    for (let i=0;i<Math.min(2,queued) && !priorityPending() && active() && !ioError && misses===0;i++) {
+    for (let i=0;i<Math.min(2,queued) && !priorityPending() && !deferPending() && active() && !ioError && misses===0;i++) {
       const left=Math.floor(deadline-log.now());
       if (left<15) break;
       const range=isolation.pending.shift();
